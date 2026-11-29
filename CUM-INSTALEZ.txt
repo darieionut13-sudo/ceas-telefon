@@ -1,0 +1,35 @@
+CEAS - 20 de stiluri  (pentru Huawei Y7 2019)
+=============================================
+
+VARIANTA A - cea mai simplă (fără internet)
+1. Conectează telefonul la PC prin USB (mod "Transfer fișiere").
+2. Copiază TOT folderul "old phone" pe telefon (ex. în Download/Ceas).
+3. Pe telefon: Fișiere -> Download/Ceas -> index.html -> Deschide cu Chrome.
+4. Atinge ecranul -> butonul ⛶ pentru ecran complet.
+   (Fonturile speciale apar doar dacă telefonul are internet; altfel se folosesc fonturile telefonului.)
+
+VARIANTA B - aplicație instalată, pornește direct pe tot ecranul
+1. Urcă folderul pe un hosting gratuit (ex. GitHub Pages sau Netlify).
+2. Deschide adresa în Chrome pe telefon -> meniul ⋮ -> "Adaugă pe ecranul de pornire".
+3. Pornește din iconița "Ceas": se deschide fără bara browserului și merge și offline.
+
+ECRANUL SĂ NU SE STINGĂ
+- Opțiunea "Ține ecranul aprins" din Setări funcționează în Chrome.
+- Siguranță suplimentară: Setări -> Despre telefon -> apasă de 7 ori pe "Număr versiune"
+  -> Sistem -> Opțiuni dezvoltator -> activează "Rămâne activ" (ecranul stă aprins cât timp se încarcă).
+- Setări -> Baterie -> scoate Chrome din optimizare, ca să nu fie oprit în fundal.
+
+FOLOSIRE
+- Atinge ecranul: apare meniul (☰ Moduri, Ceasuri, ⚙ Setări).
+- Glisează stânga/dreapta: ceasul următor/anterior.
+- ☰ Moduri: Ceas, Vreme, Azi (sărbători, onomastici, luna, proverb), Evenimente (numărători
+  inverse setate de tine), Cronometru/Temporizator/Pomodoro, Radio, Ramă foto, Lumină de veghe.
+- Pe ecranul ceasului apare jos o bară cu vremea, următorul eveniment, onomasticile zilei,
+  temporizatorul pornit și radioul care cântă (se pot opri din ⚙ Setări).
+- Vremea, radioul și fonturile au nevoie de internet (Wi-Fi). Restul merge și fără.
+- Ramă foto: pozele se copiază în aplicație. Dacă deschizi aplicația din fișier (Varianta A),
+  unele telefoane nu le pot păstra după închidere; în Varianta B rămân salvate.
+- Radio: dacă aplicația e pe un site https (Varianta B), posturile marcate „⚠ http” nu merg;
+  din fișier (Varianta A) merg toate.
+- Setări: 12/24h, secunde, dată, culoare accent, luminozitate, mod noapte roșu,
+  noapte automată (22-07), schimbare automată a ceasului, protecție burn-in.
