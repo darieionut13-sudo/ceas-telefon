@@ -5,6 +5,7 @@ Transformă un telefon Android vechi într-un ceas de noptieră/birou.
 **Deschide aplicația:** vezi linkul GitHub Pages din dreapta (About) sau secțiunea de mai jos.
 
 - 20 de ceasuri: modern, retro, elegant, clasic, futurist
+- Sumar în 5 variante: dată, oră, vreme, radio și gândul zilei
 - Vreme (Open-Meteo), Azi (sărbători, onomastici, faza lunii, proverb)
 - Evenimente cu numărătoare inversă, Cronometru / Temporizator / Pomodoro
 - Radio online, Ramă foto, Lumină de veghe

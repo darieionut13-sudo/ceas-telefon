@@ -22,7 +22,7 @@ ECRANUL SĂ NU SE STINGĂ
 FOLOSIRE
 - Atinge ecranul: apare meniul (☰ Moduri, Ceasuri, ⚙ Setări).
 - Glisează stânga/dreapta: ceasul următor/anterior.
-- ☰ Moduri: Ceas, Vreme, Azi (sărbători, onomastici, luna, proverb), Evenimente (numărători
+- ☰ Moduri: Ceas, Sumar (5 variante – glisează stânga/dreapta; atinge citatul pentru altul), Vreme, Azi (sărbători, onomastici, luna, proverb), Evenimente (numărători
   inverse setate de tine), Cronometru/Temporizator/Pomodoro, Radio, Ramă foto, Lumină de veghe.
 - Pe ecranul ceasului apare jos o bară cu vremea, următorul eveniment, onomasticile zilei,
   temporizatorul pornit și radioul care cântă (se pot opri din ⚙ Setări).

@@ -286,7 +286,7 @@ function rStop(){au.pause();au.removeAttribute('src');au.load();rState='stop';rU
 au.addEventListener('playing',()=>{rState='play';rUpd()});
 au.addEventListener('waiting',()=>{if(rState==='play'){rState='load';rUpd()}});
 au.addEventListener('error',()=>{if(rState!=='stop'){rState='err';rUpd()}});
-let rUpdHook=null;const rUpd=()=>{if(rUpdHook)rUpdHook();A.updateWidgets()};
+let rUpdHook=null;const rUpd=()=>{if(rUpdHook)rUpdHook();if(view&&view.radio)view.radio();A.updateWidgets()};
 setInterval(()=>{
   if(rSleepEnd&&rState!=='stop'){const left=rSleepEnd-Date.now();
     if(left<=0){rStop();rSleepEnd=0;rSleep=0;au.volume=S.radio.vol;rUpd()}else if(left<15000)au.volume=S.radio.vol*left/15000}
@@ -449,4 +449,106 @@ A.mode({id:'lumina',name:'Lumină de veghe',icon:'💡',desc:'lampă, respirați
 },smooth:true});
 
 /* re-render după încărcarea modurilor, dacă aplicația a pornit într-un mod salvat */
+/* =========================================================
+   SUMAR  (dată, oră, vreme, radio, gândul zilei) – 5 variante
+   ========================================================= */
+const QUOTES=[
+'Fiecare zi e o pagină nouă. Scrie ceva frumos pe ea.','Pașii mici, făcuți zilnic, duc departe.','Nu trebuie să fie perfect – trebuie doar să începi.',
+'Azi e o ocazie bună să fii mai bun decât ieri.','Disciplina te duce acolo unde motivația nu ajunge.','Zâmbește: e primul lucru bun pe care îl poți face azi.',
+'Ce faci azi contează mai mult decât ce plănuiești pentru mâine.','Greul de azi e puterea de mâine.','Ai încredere în drum, chiar dacă nu vezi încă tot traseul.',
+'Un lucru dus la capăt valorează mai mult decât zece începute.','Odihna face parte din drum, nu e o abatere de la el.','Fii mândru de cât de departe ai ajuns.',
+'Curajul nu înseamnă lipsa fricii, ci să mergi înainte oricum.','Fiecare dimineață îți mai dă o șansă.','Nu-ți compara începutul cu mijlocul drumului altcuiva.',
+'Fă azi ceva pentru care îți vei mulțumi peste un an.','Progres, nu perfecțiune.','Energia ta merge acolo unde îți pui atenția.',
+'Greșelile sunt dovada că încerci.','Ziua de azi nu se mai întoarce – trăiește-o cu rost.','Câte puțin, în fiecare zi, înseamnă mult într-un an.',
+'Ai mai trecut prin zile grele. Vei trece și acum.','Gândurile bune aduc zile bune.','Nu aștepta momentul potrivit – fă-l potrivit.',
+'Mulțumește pentru ce ai și muncește pentru ce vrei.','Un pas înainte e tot un pas înainte, oricât de mic.','Cea mai bună investiție e în tine.',
+'Fii blând cu tine: înveți în fiecare zi.','Visurile mari încep cu decizii mici.','Când obosești, odihnește-te – dar nu renunța.',
+'Ce semeni azi, culegi mâine.','Nimic nu se schimbă dacă nimic nu se schimbă.','Fă-ți ziua frumoasă, nu aștepta să fie.',
+'Răbdarea și perseverența mută munții.','Fiecare expert a fost cândva începător.','Bucură-te de lucrurile mici – ele fac ziua mare.',
+'Azi e ziua perfectă pentru un nou început.','Ești mai puternic decât crezi.','Concentrează-te pe ce poți controla.','Termină ce ai început și începe ce ai amânat.'
+];
+def('sum',0);def('sumQ',0);
+const SV=['Clasic','Panou','Minimal','Ziar','Sticlă'];
+const quote=()=>QUOTES[((RO.dayOfYear(new Date())+S.sumQ)%QUOTES.length+QUOTES.length)%QUOTES.length];
+function wxData(){
+  if(!S.city)return {none:true};
+  if(!S.wx||!S.wx.d||S.wx.k!==S.city.lat+','+S.city.lon)return {load:true,city:S.city.name};
+  const d=S.wx.d,c=d.current,dl=d.daily,w=wmo(c.weather_code,c.is_day);
+  const days=[];for(let i=1;i<4&&i<dl.time.length;i++){const dt=new Date(dl.time[i]+'T12:00');days.push({n:i===1?'Mâine':ZS[dt.getDay()].charAt(0)+ZS[dt.getDay()].slice(1).toLowerCase(),ic:wmo(dl.weather_code[i],1)[0],mx:Math.round(dl.temperature_2m_max[i]),mn:Math.round(dl.temperature_2m_min[i])})}
+  return {ic:w[0],desc:w[1],t:Math.round(c.temperature_2m),feels:Math.round(c.apparent_temperature),hum:c.relative_humidity_2m,wind:Math.round(c.wind_speed_10m),
+    mx:Math.round(dl.temperature_2m_max[0]),mn:Math.round(dl.temperature_2m_min[0]),rain:dl.precipitation_probability_max[0],city:S.city.name,code:c.weather_code,day:c.is_day,days:days,
+    sr:dl.sunrise[0].slice(11,16),ss:dl.sunset[0].slice(11,16)};
+}
+function rdData(){const st=rCur||S.radio.last,on=rState==='play'||rState==='load';
+  return {st:st,name:st?st.n:'',logo:st&&st.f||'',on:on,txt:!st?'Niciun post ales':rState==='play'?'În redare':rState==='load'?'Se conectează…':rState==='err'?'Nu răspunde':'Oprit'}}
+const wxEmpty=w=>w.none?'<button class="mb sm sm-city">📍 Alege orașul pentru vreme</button>':'<span class="muted">Se încarcă vremea…</span>';
+const playBtn=r=>r.st?'<button class="sm-rp" aria-label="Pornește/oprește radioul">'+(r.on?'⏸':'▶')+'</button>':'<button class="mb sm sm-rgo">📻 Alege un post</button>';
+const logo=r=>r.logo?'<img class="sm-logo" src="'+esc(r.logo)+'" alt="" onerror="this.remove()">':'<span class="sm-logo e">📻</span>';
+function dateTxt(d,long){return A.ZILE[d.getDay()]+', '+d.getDate()+' '+A.LUNI[d.getMonth()]+(long?' '+d.getFullYear():'')}
+
+const VAR=[
+/* 1. CLASIC */
+{html:'<div class="s1"><div class="s1-top"><div class="s1-time"><span data-k="t"></span><small data-k="s"></small></div><div class="s1-date" data-k="d"></div></div>'+
+  '<div class="s1-row"><div class="s1-c" data-k="wx"></div><div class="s1-c" data-k="rd"></div><div class="s1-c s1-q sm-q noui" data-k="q"></div></div></div>',
+ wx:w=>w.ic?'<div class="s1-ic">'+w.ic+'</div><div><b>'+w.t+'°</b><small>'+esc(w.desc)+'</small><small>📍 '+esc(w.city)+' · '+w.mx+'° / '+w.mn+'°</small></div>':wxEmpty(w),
+ rd:r=>playBtn(r)+(r.st?'<div class="sm-rgo noui"><b>'+esc(r.name)+'</b><small>'+r.txt+'</small></div>':''),
+ q:q=>'<span>„'+esc(q)+'”</span>',
+ d:d=>dateTxt(d,true)},
+/* 2. PANOU */
+{html:'<div class="s2"><div class="s2-t"><div class="s2-lbl">ORA</div><div class="s2-time"><span data-k="t"></span><small data-k="s"></small></div><div class="s2-date" data-k="d"></div></div>'+
+  '<div class="s2-w" data-k="wx"></div><div class="s2-r" data-k="rd"></div><div class="s2-q sm-q noui" data-k="q"></div></div>',
+ wx:w=>'<div class="s2-lbl">VREMEA'+(w.city?' · '+esc(w.city).toUpperCase():'')+'</div>'+(w.ic?'<div class="s2-now"><span>'+w.ic+'</span><b>'+w.t+'°</b><small>'+esc(w.desc)+'<br>se simte '+w.feels+'° · ☔ '+(w.rain==null?'–':w.rain)+'%</small></div><div class="s2-days">'+w.days.map(x=>'<div><small>'+x.n+'</small><span>'+x.ic+'</span><b>'+x.mx+'°</b><small>'+x.mn+'°</small></div>').join('')+'</div>':wxEmpty(w)),
+ rd:r=>'<div class="s2-lbl">RADIO</div><div class="s2-rr">'+(r.st?logo(r):'')+'<div class="sm-rgo noui">'+(r.st?'<b>'+esc(r.name)+'</b><small>'+r.txt+'</small>':'')+'</div>'+playBtn(r)+'</div>',
+ q:q=>'<div class="s2-lbl">GÂNDUL ZILEI</div><div class="s2-qt">„'+esc(q)+'”</div>',
+ d:d=>dateTxt(d,true)},
+/* 3. MINIMAL */
+{html:'<div class="s3"><div class="s3-time"><span data-k="t"></span><small data-k="s"></small></div><div class="s3-date" data-k="d"></div><div class="s3-line"><span data-k="wx"></span><span data-k="rd"></span></div><div class="s3-q sm-q noui" data-k="q"></div></div>',
+ wx:w=>w.ic?w.ic+' '+w.t+'° '+esc(w.desc.toLowerCase())+' în '+esc(w.city):wxEmpty(w),
+ rd:r=>r.st?playBtn(r)+'<span class="sm-rgo noui">'+esc(r.name)+'</span>':playBtn(r),
+ q:q=>esc(q),
+ d:d=>dateTxt(d,false)},
+/* 4. ZIAR */
+{html:'<div class="s4"><div class="s4-mast"><span data-k="d"></span><b>Foaia Zilei</b><span class="s4-ed">Ediția de ora <i data-k="t2"></i></span></div>'+
+  '<div class="s4-cols"><div class="s4-main"><div class="s4-time"><span data-k="t"></span><small data-k="s"></small></div><div class="s4-q sm-q noui" data-k="q"></div></div>'+
+  '<div class="s4-side"><div class="s4-h">Vremea</div><div data-k="wx"></div><div class="s4-h">La radio</div><div data-k="rd"></div></div></div></div>',
+ wx:w=>w.ic?'<div class="s4-wx"><span>'+w.ic+'</span><b>'+w.t+'°</b></div><p>'+esc(w.desc)+' la '+esc(w.city)+'. Maxima zilei '+w.mx+'°, minima '+w.mn+'°. Răsărit '+w.sr+', apus '+w.ss+'.</p>':wxEmpty(w),
+ rd:r=>r.st?'<div class="s4-rd">'+playBtn(r)+'<p class="sm-rgo noui"><b>'+esc(r.name)+'</b> – '+r.txt.toLowerCase()+'</p></div>':playBtn(r),
+ q:q=>'<small>GÂNDUL ZILEI</small>„'+esc(q)+'”',
+ d:d=>dateTxt(d,true).toUpperCase()},
+/* 5. STICLĂ */
+{html:'<div class="s5"><div class="s5-l"><div class="s5-time"><span data-k="t"></span><small data-k="s"></small></div><div class="s5-date" data-k="d"></div></div>'+
+  '<div class="s5-r"><div class="s5-g" data-k="wx"></div><div class="s5-g" data-k="rd"></div><div class="s5-g s5-q sm-q noui" data-k="q"></div></div></div>',
+ wx:w=>w.ic?'<span class="s5-ic">'+w.ic+'</span><div><b>'+w.t+'° <small>'+esc(w.desc)+'</small></b><small>📍 '+esc(w.city)+' · max '+w.mx+'° · min '+w.mn+'° · 💨 '+w.wind+' km/h</small></div>':wxEmpty(w),
+ rd:r=>(r.st?logo(r):'')+'<div class="sm-rgo noui" style="flex:1;min-width:0">'+(r.st?'<b>'+esc(r.name)+'</b><small>'+r.txt+'</small>':'')+'</div>'+playBtn(r),
+ q:q=>'<small>✨ Gândul zilei</small><b>'+esc(q)+'</b>',
+ d:d=>dateTxt(d,true)}
+];
+function skyClass(){const w=wxData();if(!w.ic){const h=new Date().getHours();return h>=7&&h<19?'sky-cloud':'sky-night'}
+  if(!w.day)return 'sky-night';const c=w.code;return c<=1?'sky-sun':c<=3||c===45||c===48?'sky-cloud':(c>=71&&c<=77)||c===85||c===86?'sky-snow':'sky-rain'}
+
+A.mode({id:'sumar',name:'Sumar',icon:'🗂️',desc:'oră, vreme, radio, gândul zilei',first:true,init(root){
+  let v=null,lastDay='',k={};
+  function build(){
+    v=VAR[S.sum];root.innerHTML='<div class="smr sv'+(S.sum+1)+'">'+v.html+'<div class="sm-dots">'+SV.map((n,i)=>'<i class="'+(i===S.sum?'on':'')+'"></i>').join('')+'</div></div>';
+    k={};$$('[data-k]',root).forEach(e=>{k[e.getAttribute('data-k')]=e});
+    if(S.sum===4)$('.smr',root).classList.add(skyClass());
+    fill();tick(new Date(),A.parts(new Date()),true);
+  }
+  function fill(){if(!v)return;const d=new Date();
+    if(k.wx)k.wx.innerHTML=v.wx(wxData());if(k.rd)k.rd.innerHTML=v.rd(rdData());if(k.q)k.q.innerHTML=v.q(quote());if(k.d)k.d.textContent=v.d(d);lastDay=d.toDateString();
+    if(S.sum===4){const s=$('.smr',root);s.className=s.className.replace(/\bsky-\w+/g,'').trim()+' '+skyClass()}}
+  function tick(d,p,sc){if(!sc)return;
+    if(k.t)k.t.textContent=p.hs+':'+pad(p.m);if(k.t2)k.t2.textContent=p.hs+':'+pad(p.m);
+    if(k.s)k.s.textContent=(S.sec?pad(p.s):'')+(S.h24?'':' '+p.ap);
+    if(d.toDateString()!==lastDay)fill();}
+  root.addEventListener('click',e=>{const t=e.target;
+    if(t.closest('.sm-rp')){if(rState==='play'||rState==='load')rStop();else rPlay(rCur||S.radio.last);return}
+    if(t.closest('.sm-rgo')){A.setMode('radio');return}
+    if(t.closest('.sm-city')){citySheet();return}
+    if(t.closest('.sm-q')){S.sumQ++;A.save();if(k.q){k.q.classList.remove('qin');void k.q.offsetWidth;k.q.innerHTML=v.q(quote());k.q.classList.add('qin')}}});
+  view={refresh:fill,radio:()=>{if(k.rd)k.rd.innerHTML=v.rd(rdData())}};
+  build();fetchWx(false);
+  return {tick:tick,destroy(){view=null},swipe(dir){S.sum=(S.sum+dir+VAR.length)%VAR.length;A.save();build();A.toast('Sumar '+(S.sum+1)+'/'+VAR.length+' · '+SV[S.sum])}};
+}});
+
 })();
