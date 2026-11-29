@@ -206,6 +206,7 @@ A.mode({id:'evenimente',name:'Evenimente',icon:'🎂',desc:'numărătoare invers
    5. CRONOMETRU / TEMPORIZATOR / POMODORO
    ========================================================= */
 const T={tab:'tm',sw:{run:false,t0:0,acc:0,laps:[]},tm:{run:false,end:0,dur:300000,rem:300000},po:{run:false,end:0,ph:'work',rem:25*60000,n:0}};
+A.T=T; // folosit de pauze.js ca să nu întrerupă Pomodoro
 const PO={work:25,short:5,long:15};
 const fmt=(ms,cs)=>{ms=Math.max(0,ms);const t=cs?Math.floor(ms/10):Math.ceil(ms/1000)*100,h=Math.floor(t/360000),m=Math.floor(t/6000)%60,s=Math.floor(t/100)%60;
   return (h?h+':'+pad(m):pad(m))+':'+pad(s)+(cs?'<small>.'+pad(t%100)+'</small>':'')};
