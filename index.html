@@ -10,7 +10,7 @@
 <title>Ceas</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@200;300;500;600;800;900&family=Orbitron:wght@500;700&family=Playfair+Display:ital,wght@0,400;1,400&family=Poiret+One&family=VT323&family=Share+Tech+Mono&family=Josefin+Sans:wght@200;300&family=Cormorant+Garamond:ital,wght@0,300;1,300&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@200;300;500;600;800;900&family=Orbitron:wght@500;700&family=Playfair+Display:ital,wght@0,400;1,400&family=Poiret+One&family=VT323&family=Share+Tech+Mono&family=Josefin+Sans:wght@200;300&family=Cormorant+Garamond:ital,wght@0,300;1,300&family=Fredoka:wght@500;700&family=Great+Vibes&display=swap" rel="stylesheet">
 <style>
 :root{--u:1vw;--a:#00e5ff}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
@@ -228,6 +228,7 @@ button:active{background:rgba(255,255,255,.25)}
 input[type=range]{width:45%;accent-color:var(--a)}
 </style>
 <link rel="stylesheet" href="modes.css">
+<link rel="stylesheet" href="themes.css">
 </head>
 <body>
 <div id="stage"></div>
@@ -574,7 +575,7 @@ face({name:'Binar',cat:'Futurist',cls:'binary',sw:'#00e5ff',init:function(root){
    ENGINE
    ========================================================= */
 var cur=null,lastSec=-1,lastFrame=0,lastSwitch=Date.now();
-var MODES=[{id:'ceas',name:'Ceas',icon:'🕰️',desc:'20 de stiluri'}],WIDGETS=[];
+var MODES=[{id:'ceas',name:'Ceas',icon:'🕰️',desc:'35 de stiluri'}],WIDGETS=[];
 function setU(){var W=stage.clientWidth||innerWidth,H=stage.clientHeight||innerHeight;document.documentElement.style.setProperty('--u',(Math.min(W,H*1.6)/100)+'px')}
 function clearStage(){if(cur&&cur.destroy)try{cur.destroy()}catch(e){}cur=null;stage.innerHTML='';stage.removeAttribute('style');applyShift()}
 function startTick(r){var d=new Date();if(cur.tick)cur.tick(d,parts(d),true);lastSec=d.getSeconds()}
@@ -752,5 +753,6 @@ document.addEventListener('DOMContentLoaded',function(){
 </script>
 <script src="ro.js"></script>
 <script src="modes.js"></script>
+<script src="themes.js"></script>
 </body>
 </html>

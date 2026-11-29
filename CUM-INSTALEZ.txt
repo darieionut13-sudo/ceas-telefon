@@ -1,4 +1,4 @@
-CEAS - 20 de stiluri  (pentru Huawei Y7 2019)
+CEAS - 35 de stiluri  (pentru Huawei Y7 2019)
 =============================================
 
 VARIANTA A - cea mai simplă (fără internet)
@@ -22,6 +22,9 @@ ECRANUL SĂ NU SE STINGĂ
 FOLOSIRE
 - Atinge ecranul: apare meniul (☰ Moduri, Ceasuri, ⚙ Setări).
 - Glisează stânga/dreapta: ceasul următor/anterior.
+- Ceasuri: 35 de stiluri, inclusiv Crăciun (Noapte de iarnă, Brad, Ghirlandă, Până la Crăciun,
+  Cadou, Turtă dulce, Glob), Aloha (Aloha, Albăstrel, Planetă roz) și Minimal mare
+  (Uriaș, Stivă, Contur, Pastel, Hârtie).
 - ☰ Moduri: Ceas, Sumar (5 variante – glisează stânga/dreapta; atinge citatul pentru altul), Vreme, Azi (sărbători, onomastici, luna, proverb), Evenimente (numărători
   inverse setate de tine), Cronometru/Temporizator/Pomodoro, Radio, Ramă foto, Lumină de veghe.
 - Atinge oricare informație din bara de jos a ceasului: ecranul se împarte 60/40 și vezi
