@@ -24,6 +24,9 @@ FOLOSIRE
 - Glisează stânga/dreapta: ceasul următor/anterior.
 - ☰ Moduri: Ceas, Sumar (5 variante – glisează stânga/dreapta; atinge citatul pentru altul), Vreme, Azi (sărbători, onomastici, luna, proverb), Evenimente (numărători
   inverse setate de tine), Cronometru/Temporizator/Pomodoro, Radio, Ramă foto, Lumină de veghe.
+- Atinge oricare informație din bara de jos a ceasului: ecranul se împarte 60/40 și vezi
+  detalii (vreme pe ore și zile, evenimente, radio cu alegere de post și oprire, cronometru).
+  ✕ te întoarce la ceasul pe tot ecranul.
 - Pe ecranul ceasului apare jos o bară cu vremea, următorul eveniment, onomasticile zilei,
   temporizatorul pornit și radioul care cântă (se pot opri din ⚙ Setări).
 - Vremea, radioul și fonturile au nevoie de internet (Wi-Fi). Restul merge și fără.

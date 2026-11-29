@@ -8,7 +8,10 @@ const sod=d=>new Date(d.getFullYear(),d.getMonth(),d.getDate());
 const daysTo=(a,b)=>Math.round((sod(b)-sod(a))/864e5);
 const hm=d=>pad(d.getHours())+':'+pad(d.getMinutes());
 let view=null; // modul activ care vrea refresh la date noi
-const refresh=()=>{if(view&&view.refresh)view.refresh();A.updateWidgets()};
+const hooks=new Set();
+const refresh=()=>{if(view&&view.refresh)view.refresh();hooks.forEach(f=>f());A.updateWidgets()};
+const PAN=[{title:'🌤️ Vremea',render:pWx},{title:'📅 Azi',render:pToday},{title:'🎂 Evenimente',render:pEv},{title:'⏱️ Cronometru',render:pTimer},{title:'📻 Radio',render:pRadio}];let wn=0;
+const W=f=>A.widget(f,PAN[wn++]);
 function chips(list,cur,attr){return '<div class="seg">'+list.map(o=>'<button data-'+attr+'="'+o[0]+'" class="'+(String(cur)===String(o[0])?'on':'')+'">'+o[1]+'</button>').join('')+'</div>'}
 function tgl(id,on,t,s){return '<div class="sr"><div>'+t+(s?'<small>'+s+'</small>':'')+'</div><button class="tg'+(on?' on':'')+'" id="'+id+'"></button></div>'}
 
@@ -76,7 +79,7 @@ function citySheet(){
         ()=>A.toast('Nu am primit acces la locație – caută orașul'),{timeout:15000,maximumAge:3600000})};
   });
 }
-A.widget(()=>{
+W(()=>{
   if(!S.wWeather||!S.wx||!S.city)return '';const c=S.wx.d.current;
   return wmo(c.weather_code,c.is_day)[0]+' '+Math.round(c.temperature_2m)+'° '+esc(S.city.name);
 });
@@ -105,7 +108,7 @@ A.mode({id:'vreme',name:'Vreme',icon:'🌤️',desc:'acum și 5 zile',init(root)
 /* =========================================================
    9. AZI  (sărbători, onomastici, luna, proverb)
    ========================================================= */
-A.widget(()=>{
+W(()=>{
   if(!S.wToday)return '';const r=RO.day(new Date());
   if(r.hol.length)return r.hol[0].ic+' '+esc(r.hol[0].n);
   if(r.names.length)return '🎂 La mulți ani: '+esc(r.names.slice(0,4).join(', '))+(r.names.length>4?'…':'');
@@ -151,7 +154,7 @@ function evSorted(now){
   return S.events.map(e=>{const o=nextOcc(e,now),past=e.time?o<now:sod(o)<sod(now);return {e:e,o:o,past:past,dd:daysTo(now,o)}})
     .sort((a,b)=>(a.past-b.past)||(a.past?b.o-a.o:a.o-b.o));
 }
-A.widget(()=>{
+W(()=>{
   if(!S.wEvent||!S.events.length)return '';const L=evSorted(new Date()).filter(x=>!x.past);if(!L.length)return '';
   const x=L[0];return x.e.ic+' '+esc(x.e.name)+' '+(x.dd===0?'azi!':x.dd===1?'mâine':'în '+RO.zile(x.dd));
 });
@@ -218,7 +221,7 @@ setInterval(()=>{
   if(T.tm.run&&now>=T.tm.end){T.tm.run=false;T.tm.rem=0;ring('Timpul a expirat!',20);if(tmView)tmView()}
   if(T.po.run&&now>=T.po.end){const was=T.po.ph;poNext();T.po.end=now+T.po.rem;ring(was==='work'?'Gata! Ia o pauză ☕':'Pauza s-a terminat – înapoi la lucru 💪',4);if(tmView)tmView()}
 },250);
-A.widget(()=>{
+W(()=>{
   if(T.tm.run)return '⏳ '+fmt(tmRem()).replace(/<[^>]+>/g,'');
   if(T.po.run)return '🍅 '+fmt(poRem()).replace(/<[^>]+>/g,'');
   if(T.sw.run)return '⏱️ cronometru pornit';return '';
@@ -286,12 +289,12 @@ function rStop(){au.pause();au.removeAttribute('src');au.load();rState='stop';rU
 au.addEventListener('playing',()=>{rState='play';rUpd()});
 au.addEventListener('waiting',()=>{if(rState==='play'){rState='load';rUpd()}});
 au.addEventListener('error',()=>{if(rState!=='stop'){rState='err';rUpd()}});
-let rUpdHook=null;const rUpd=()=>{if(rUpdHook)rUpdHook();if(view&&view.radio)view.radio();A.updateWidgets()};
+let rUpdHook=null;const rUpd=()=>{if(rUpdHook)rUpdHook();if(view&&view.radio)view.radio();hooks.forEach(f=>f());A.updateWidgets()};
 setInterval(()=>{
   if(rSleepEnd&&rState!=='stop'){const left=rSleepEnd-Date.now();
     if(left<=0){rStop();rSleepEnd=0;rSleep=0;au.volume=S.radio.vol;rUpd()}else if(left<15000)au.volume=S.radio.vol*left/15000}
 },500);
-A.widget(()=>rState==='play'||rState==='load'?'♪ '+esc(rCur?rCur.n:'Radio'):'');
+W(()=>rState==='play'||rState==='load'?'♪ '+esc(rCur?rCur.n:'Radio'):(S.wRadio?'📻 Radio':''));
 const isFav=st=>S.radio.fav.some(f=>f.id===st.id);
 A.mode({id:'radio',name:'Radio',icon:'📻',desc:'posturi din România și din lume',init(root){
   root.innerHTML='<div class="mw rd"><div class="rd-l"><div class="card2 rd-p"><img class="rd-logo" alt=""><div class="rd-i"><div class="rd-n"></div><div class="muted sm rd-s"></div></div><button class="rd-play noui"></button></div>'+
@@ -550,5 +553,138 @@ A.mode({id:'sumar',name:'Sumar',icon:'🗂️',desc:'oră, vreme, radio, gândul
   build();fetchWx(false);
   return {tick:tick,destroy(){view=null},swipe(dir){S.sum=(S.sum+dir+VAR.length)%VAR.length;A.save();build();A.toast('Sumar '+(S.sum+1)+'/'+VAR.length+' · '+SV[S.sum])}};
 }});
+
+/* =========================================================
+   PANOURI DE DETALII (ecran împărțit 60/40 din pagina de ceas)
+   ========================================================= */
+function hook(f){hooks.add(f);return ()=>hooks.delete(f)}
+
+function pWx(root){
+  function draw(){
+    const w=wxData();
+    if(w.none){root.innerHTML='<div class="sd-e"><div class="em">🌤️</div><p>Alege orașul ca să vezi vremea.</p><button class="mb pri" id="pc1">📍 Alege orașul</button></div>';$('#pc1',root).onclick=citySheet;return}
+    if(w.load){root.innerHTML='<div class="sd-e"><p class="muted">'+(wxErr||'Se încarcă vremea…')+'</p></div>';fetchWx(false);return}
+    const d=S.wx.d,nowIso=d.current.time.slice(0,13);let hi=d.hourly.time.findIndex(t=>t.slice(0,13)>=nowIso);if(hi<0)hi=0;
+    let hours='';for(let i=hi+1;i<Math.min(hi+13,d.hourly.time.length);i++)hours+='<div><small>'+d.hourly.time[i].slice(11,16)+'</small><span>'+wmo(d.hourly.weather_code[i],d.hourly.is_day[i])[0]+'</span><b>'+Math.round(d.hourly.temperature_2m[i])+'°</b></div>';
+    let days='';const dl=d.daily;for(let i=0;i<dl.time.length;i++){const dt=new Date(dl.time[i]+'T12:00');
+      days+='<div class="sd-day"><span class="n">'+(i===0?'Azi':i===1?'Mâine':A.ZILE[dt.getDay()])+'</span><span class="i">'+wmo(dl.weather_code[i],1)[0]+'</span><span class="r">☔ '+(dl.precipitation_probability_max[i]==null?'–':dl.precipitation_probability_max[i])+'%</span><span class="t"><b>'+Math.round(dl.temperature_2m_max[i])+'°</b> '+Math.round(dl.temperature_2m_min[i])+'°</span></div>'}
+    root.innerHTML='<div class="sd-wnow"><span>'+w.ic+'</span><div><b>'+w.t+'°</b><small>'+esc(w.desc)+' · 📍 '+esc(w.city)+'</small></div></div>'+
+      '<div class="sd-kv"><div>Se simte<b>'+w.feels+'°</b></div><div>Umiditate<b>'+w.hum+'%</b></div><div>Vânt<b>'+w.wind+' km/h</b></div><div>Ploaie azi<b>'+(w.rain==null?'–':w.rain)+'%</b></div><div>Răsărit<b>'+w.sr+'</b></div><div>Apus<b>'+w.ss+'</b></div></div>'+
+      '<div class="sd-sub">Următoarele ore</div><div class="sd-hours">'+hours+'</div><div class="sd-sub">Zilele următoare</div>'+days+
+      '<div class="sd-btns"><button class="mb sm" id="pc1">📍 Schimbă orașul</button><button class="mb sm" id="pc2">⛶ Pe tot ecranul</button></div>'+
+      '<div class="muted sm sd-foot">'+(wxErr?'⚠ '+wxErr:'actualizat la '+hm(new Date(S.wx.t)))+'</div>';
+    $('#pc1',root).onclick=citySheet;$('#pc2',root).onclick=()=>A.setMode('vreme');
+  }
+  draw();fetchWx(false);return {destroy:hook(draw)};
+}
+
+function pToday(root){
+  let lk='';
+  function draw(){
+    const d=new Date(),r=RO.day(d),nl=RO.nextLegal(d),mo=RO.moon(d);lk=d.toDateString();
+    let h='<div class="sd-big">'+A.ZILE[d.getDay()]+', '+d.getDate()+' '+A.LUNI[d.getMonth()]+' '+d.getFullYear()+'</div><div class="muted sm">Ziua '+RO.dayOfYear(d)+' din an · săptămâna '+RO.week(d)+'</div>';
+    r.hol.forEach(x=>{h+='<div class="sd-card hl"><span>'+x.ic+'</span><div><b>'+esc(x.n)+'</b><small>'+(x.legal?'Zi liberă legală':'Sărbătoare')+'</small></div></div>'});
+    if(r.saint||r.names.length)h+='<div class="sd-card"><span>🕯️</span><div><b>'+esc(r.saint||'Floriile')+'</b>'+(r.names.length?'<small>La mulți ani: '+esc(r.names.join(', '))+'</small>':'')+'</div></div>';
+    const nx=[];for(let i=1;i<45&&nx.length<4;i++){const n=new Date(d.getFullYear(),d.getMonth(),d.getDate()+i),q=RO.day(n);if(q.names.length)nx.push('<small>'+n.getDate()+' '+A.LS[n.getMonth()].toLowerCase()+' – '+esc(q.names.slice(0,4).join(', '))+'</small>')}
+    if(nx.length)h+='<div class="sd-card"><span>🎂</span><div><b>Onomastici care urmează</b>'+nx.join('')+'</div></div>';
+    if(nl){const n=daysTo(d,nl.d);h+='<div class="sd-card"><span>'+nl.ic+'</span><div><b>Zi liberă: '+esc(nl.n)+'</b><small>'+A.ZILE[nl.d.getDay()].toLowerCase()+', '+nl.d.getDate()+' '+A.LUNI[nl.d.getMonth()]+' · '+(n===1?'mâine':'în '+RO.zile(n))+'</small></div></div>'}
+    h+='<div class="sd-card"><span>'+mo.icon+'</span><div><b>'+mo.name+'</b><small>luminată '+mo.ill+'%</small></div></div>';
+    h+='<div class="sd-card"><span>💬</span><div><b class="pv">„'+esc(RO.proverb(d))+'”</b><small>Proverbul zilei</small></div></div>';
+    h+='<div class="sd-btns"><button class="mb sm" id="pc2">⛶ Pe tot ecranul</button></div>';
+    root.innerHTML=h;$('#pc2',root).onclick=()=>A.setMode('azi');
+  }
+  draw();return {tick(d){if(d.toDateString()!==lk)draw()}};
+}
+
+function pEv(root){
+  let L=[];
+  function draw(){
+    const now=new Date();L=evSorted(now);
+    root.innerHTML='<div class="sd-evh"></div><div class="sd-sub">Toate evenimentele</div><div class="sd-evl">'+
+      (L.length?L.map((x,i)=>'<button class="ev-it'+(x.past?' past':'')+'" data-i="'+i+'"><span class="ei">'+x.e.ic+'</span><span class="en"><b>'+esc(x.e.name)+'</b><small>'+x.o.getDate()+' '+A.LUNI[x.o.getMonth()]+(x.e.time?' · '+x.e.time:'')+'</small></span><span class="ed">'+(x.past?'a trecut':x.dd===0?'azi':x.dd===1?'mâine':'în '+RO.zile(x.dd))+'</span></button>').join(''):'<p class="muted">Niciun eveniment încă.</p>')+
+      '</div><div class="sd-btns"><button class="mb pri sm" id="pc1">+ Adaugă</button><button class="mb sm" id="pc2">⛶ Pe tot ecranul</button></div><div class="muted sm sd-foot">Atinge un eveniment ca să-l modifici sau să-l ștergi.</div>';
+    $$('.ev-it',root).forEach(b=>b.onclick=()=>evSheet(L[+b.dataset.i].e,()=>{draw();A.updateWidgets()}));
+    $('#pc1',root).onclick=()=>evSheet(null,()=>{draw();A.updateWidgets()});$('#pc2',root).onclick=()=>A.setMode('evenimente');
+    tick(now);
+  }
+  function tick(now){
+    const h=$('.sd-evh',root);if(!h)return;const x=L.filter(z=>!z.past)[0];
+    if(!x){h.innerHTML='<p class="muted">Niciun eveniment viitor</p>';return}
+    let ms=x.e.time?x.o-now:sod(x.o)-now,cd;
+    if((!x.e.time&&x.dd===0)||(x.e.time&&ms<=0))cd='<div class="sd-today">Este azi! 🎉</div>';
+    else{const s=Math.floor(ms/1000),D=Math.floor(s/86400);cd='<div class="sd-cd">'+(D?'<div><b>'+D+'</b><small>'+(D===1?'zi':'zile')+'</small></div>':'')+'<div><b>'+pad(Math.floor(s/3600)%24)+'</b><small>ore</small></div><div><b>'+pad(Math.floor(s/60)%60)+'</b><small>min</small></div><div><b>'+pad(s%60)+'</b><small>sec</small></div></div>'}
+    h.innerHTML='<div class="sd-evt"><span>'+x.e.ic+'</span><b>'+esc(x.e.name)+'</b></div>'+cd+'<div class="muted sm">'+A.ZILE[x.o.getDay()].toLowerCase()+', '+x.o.getDate()+' '+A.LUNI[x.o.getMonth()]+' '+x.o.getFullYear()+'</div>';
+  }
+  draw();let lk=new Date().toDateString();
+  return {tick(d){if(d.toDateString()!==lk){lk=d.toDateString();draw()}else tick(d)}};
+}
+
+function pTimer(root){
+  function draw(){
+    root.innerHTML='<div class="sd-tm"><div class="sd-tr"><span>⏳ Temporizator</span><b id="t1"></b></div><div class="sd-chips">'+[1,3,5,10,15,30,60].map(m=>'<button class="mb sm" data-m="'+m+'">'+m+'m</button>').join('')+'</div><div class="sd-btns"><button class="mb pri sm" id="a1">'+(T.tm.run?'Pauză':'Start')+'</button><button class="mb sm" id="r1">Reset</button></div></div>'+
+      '<div class="sd-tm"><div class="sd-tr"><span>🍅 Pomodoro · '+({work:'lucru',short:'pauză scurtă',long:'pauză lungă'}[T.po.ph])+'</span><b id="t2"></b></div><div class="sd-btns"><button class="mb pri sm" id="a2">'+(T.po.run?'Pauză':'Start')+'</button><button class="mb sm" id="s2">Sari peste</button><button class="mb sm" id="r2">Reset</button></div></div>'+
+      '<div class="sd-tm"><div class="sd-tr"><span>⏱️ Cronometru</span><b id="t3"></b></div><div class="sd-btns"><button class="mb pri sm" id="a3">'+(T.sw.run?'Stop':'Start')+'</button><button class="mb sm" id="r3">Reset</button></div></div>'+
+      '<div class="sd-btns"><button class="mb sm" id="pc2">⛶ Pe tot ecranul</button></div>';
+    $$('[data-m]',root).forEach(b=>b.onclick=()=>{ensureAudio();T.tm.dur=T.tm.rem=+b.dataset.m*60000;T.tm.end=Date.now()+T.tm.rem;T.tm.run=true;draw()});
+    $('#a1',root).onclick=()=>{ensureAudio();if(T.tm.run){T.tm.rem=tmRem();T.tm.run=false}else if(T.tm.rem>0){T.tm.end=Date.now()+T.tm.rem;T.tm.run=true}draw()};
+    $('#r1',root).onclick=()=>{T.tm.run=false;T.tm.rem=T.tm.dur;draw()};
+    $('#a2',root).onclick=()=>{ensureAudio();if(T.po.run){T.po.rem=poRem();T.po.run=false}else{T.po.end=Date.now()+T.po.rem;T.po.run=true}draw()};
+    $('#s2',root).onclick=()=>{poNext();if(T.po.run)T.po.end=Date.now()+T.po.rem;draw()};
+    $('#r2',root).onclick=()=>{T.po={run:false,end:0,ph:'work',rem:25*60000,n:0};draw()};
+    $('#a3',root).onclick=()=>{if(T.sw.run){T.sw.acc=swNow();T.sw.run=false}else{T.sw.t0=Date.now();T.sw.run=true}draw()};
+    $('#r3',root).onclick=()=>{T.sw={run:false,t0:0,acc:0,laps:[]};draw()};
+    $('#pc2',root).onclick=()=>A.setMode('timer');
+    tick();A.updateWidgets();
+  }
+  const strip=s=>s.replace(/<[^>]+>/g,'');
+  function tick(){const a=$('#t1',root),b=$('#t2',root),c=$('#t3',root);if(!a)return;a.textContent=strip(fmt(tmRem()));b.textContent=strip(fmt(poRem()));c.textContent=strip(fmt(swNow()))}
+  draw();const prev=tmView;tmView=draw;
+  return {tick:tick,destroy(){tmView=prev}};
+}
+
+function pRadio(root){
+  let q='',res=null,ro=null;
+  root.innerHTML='<div class="sd-rp"><img class="sm-logo" alt=""><div class="sd-ri"><b></b><small></small></div><button class="sm-rp"></button></div>'+
+    '<div class="sd-row"><span>🔊</span><input type="range" id="pv" min="0" max="100" value="'+Math.round(S.radio.vol*100)+'"></div>'+
+    '<div class="sd-row"><span class="sm">Oprire după</span><div class="seg" id="psl"></div></div>'+
+    '<input class="inp sd-q" placeholder="🔍 Caută alt post (nume sau gen)">'+
+    '<div class="sd-rl"></div>';
+  const lg=$('.sm-logo',root),list=$('.sd-rl',root),inp=$('.sd-q',root);
+  lg.onerror=()=>{lg.style.visibility='hidden'};
+  function player(){
+    const st=rCur||S.radio.last,on=rState==='play'||rState==='load';
+    $('.sd-ri b',root).textContent=st?st.n:'Niciun post ales';
+    $('.sd-ri small',root).textContent=!st?'Alege un post din listă':rState==='play'?'▶ În redare'+(st.c?' · '+st.c:''):rState==='load'?'Se conectează…':rState==='err'?'⚠ Nu răspunde – alege altul':'Oprit';
+    if(st&&st.f){lg.style.visibility='';if(lg.getAttribute('src')!==st.f)lg.src=st.f}else lg.style.visibility='hidden';
+    const b=$('.sm-rp',root);b.textContent=on?'⏹':'▶';b.disabled=!st;b.title=on?'Oprește':'Pornește';
+    $('#psl',root).innerHTML=[[0,'Nu'],[15,'15m'],[30,'30m'],[60,'1h']].map(o=>'<button data-s="'+o[0]+'" class="'+(rSleep===o[0]?'on':'')+'">'+o[1]+'</button>').join('');
+    $$('#psl button',root).forEach(x=>x.onclick=()=>{rSleep=+x.dataset.s;rSleepEnd=rSleep?Date.now()+rSleep*60000:0;au.volume=S.radio.vol;player();if(rSleep)A.toast('Radioul se oprește în '+x.textContent)});
+    $$('.rd-it',list).forEach(el=>el.classList.toggle('cur',!!(rCur&&el.dataset.id===rCur.id&&rState!=='stop')));
+  }
+  $('.sm-rp',root).onclick=()=>{if(rState==='play'||rState==='load')rStop();else rPlay(rCur||S.radio.last)};
+  $('#pv',root).oninput=function(){S.radio.vol=this.value/100;au.volume=S.radio.vol;A.save()};
+  const item=s=>'<div class="rd-it" data-id="'+esc(s.id)+'"><img loading="lazy" src="'+esc(s.f)+'" alt="" onerror="this.style.visibility=\'hidden\'"><span><b>'+esc(s.n)+'</b><small>'+esc([s.tg,s.c].filter(Boolean).join(' · '))+(blocked(s.u)?' · ⚠ http':'')+'</small></span><button class="star">'+(isFav(s)?'★':'☆')+'</button></div>';
+  let shown=[];
+  function drawList(){
+    let h='';shown=[];
+    const add=(t,L)=>{if(!L||!L.length)return;h+='<div class="sd-sub">'+t+'</div>';L.forEach(s=>{h+=item(s).replace('data-id=','data-k="'+shown.length+'" data-id=');shown.push(s)})};
+    if(res){add('Rezultate pentru „'+esc(q)+'”',res);if(!res.length)h+='<p class="muted">Niciun rezultat</p>'}
+    else{add('★ Favorite',S.radio.fav);if(ro)add('Populare în România',ro);else h+='<p class="muted">Se încarcă posturile…</p>'}
+    list.innerHTML=h;
+    $$('.rd-it',list).forEach(el=>{const s=shown[+el.dataset.k];el.onclick=e=>{
+      if(e.target.classList.contains('star')){if(isFav(s))S.radio.fav=S.radio.fav.filter(f=>f.id!==s.id);else S.radio.fav.push(s);A.save();drawList();return}
+      rPlay(s)}});
+    player();
+  }
+  let c=null;try{c=JSON.parse(localStorage.getItem('ceasRadio')||'null')}catch(e){}
+  if(c&&Date.now()-c.t<864e5)ro=c.l;
+  else rb('/json/stations/bycountrycodeexact/RO?order=clickcount&reverse=true&limit=120&hidebroken=true').then(j=>{
+    const seen={};ro=j.map(toSt).filter(s=>s.u&&s.n&&!seen[s.n.toLowerCase()]&&(seen[s.n.toLowerCase()]=1));
+    try{localStorage.setItem('ceasRadio',JSON.stringify({t:Date.now(),l:ro}))}catch(e){}drawList()}).catch(()=>{ro=[];drawList()});
+  let qt;inp.oninput=()=>{clearTimeout(qt);q=inp.value.trim();if(q.length<2){res=null;drawList();return}
+    qt=setTimeout(()=>{rb('/json/stations/search?name='+encodeURIComponent(q)+'&limit=40&hidebroken=true&order=clickcount&reverse=true').then(j=>{const seen={};res=j.map(toSt).filter(s=>s.u&&s.n&&!seen[s.id]&&(seen[s.id]=1));drawList()}).catch(()=>{res=[];drawList()})},450)};
+  drawList();
+  return {destroy:hook(player)};
+}
 
 })();
