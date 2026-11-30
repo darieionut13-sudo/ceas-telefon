@@ -105,11 +105,20 @@ function pickInput(){
   inp.onchange=function(){var fs=[].slice.call(inp.files||[]);inp.remove();if(fs.length)addFiles(fs,true)};
   inp.click();
 }
-function pickFiles(){
+// Chrome vechi: alegi melodiile pe rând (sau mai multe odată, dacă telefonul permite).
+// Prima alegere începe o listă nouă; apoi „Mai alege” le adaugă pe următoarele din același folder.
+function pickFiles(first){
   var inp=document.createElement('input');inp.type='file';inp.multiple=true;
   inp.style.display='none';document.body.appendChild(inp);
-  inp.onchange=function(){var fs=[].slice.call(inp.files||[]);inp.remove();if(fs.length)addFiles(fs,true)};
+  inp.onchange=function(){var fs=[].slice.call(inp.files||[]);inp.remove();
+    if(!first){var have={};tracks.forEach(function(t){have[t.n]=1});fs=fs.filter(function(f){return !have[f.name]})}
+    if(!fs.length){if(!first)more(0);return}
+    addFiles(fs,first,'',function(n){more(n)})};
   inp.click();
+}
+function more(n){
+  A.sheet('Mai alegi?','<p style="opacity:.85;margin-bottom:12px;line-height:1.45">'+(n?'Am pus '+n+(n===1?' melodie':' melodii'):'Nicio melodie nouă')+'. În listă sunt acum <b>'+tracks.length+'</b>.<br>Alegi și următoarea melodie din același folder?</p><div class="btns"><button class="mb pri" id="mumo">➕ Mai alege</button><button class="mb" id="muok">✓ Gata</button></div>',function(b){
+    $('#mumo',b).onclick=function(){A.closePanel();pickFiles(false)};$('#muok',b).onclick=A.closePanel});
 }
 function pick(){
   if(window.showDirectoryPicker){pickDir().catch(function(e){busy='';upd();if(!e||e.name!=='AbortError')pickInput()});return}
@@ -118,7 +127,7 @@ function pick(){
 function folderOf(fs){
   var p=fs[0]?pth(fs[0]):'';return p.indexOf('/')>0?p.split('/')[0]:'';
 }
-function addFiles(fs,replace,dirName){
+function addFiles(fs,replace,dirName,done){
   fs=fs.filter(function(f){return /^audio\//.test(f.type)||AUD.test(f.name)});
   if(!fs.length){A.toast('Nu am găsit melodii acolo');return}
   fs.sort(function(a,b){return pth(a).localeCompare(pth(b),'ro',{numeric:true})});
@@ -127,7 +136,7 @@ function addFiles(fs,replace,dirName){
   var base=Date.now(),o0=tracks.length?tracks[tracks.length-1].o+1:0,i=0,fail=0;
   busy='Copiez melodiile… 0 / '+fs.length;upd();
   (function next(){
-    if(i>=fs.length){busy='';upd();A.toast((S.mu.dir?'📁 '+S.mu.dir+': ':'')+fs.length+' melodii în listă'+(fail?' (unele nu au încăput în memorie)':''));return}
+    if(i>=fs.length){busy='';upd();if(done){done(fs.length);return}A.toast((S.mu.dir?'📁 '+S.mu.dir+': ':'')+fs.length+' melodii în listă'+(fail?' (unele nu au încăput în memorie)':''));return}
     var f=fs[i],folderName=pth(f).split('/').slice(-2,-1)[0]||'';
     var t={id:base+'-'+i,n:f.name,f:folderName,o:o0+i};
     putTrack(t,f).then(function(ok){if(!ok)fail++;tracks.push(t);i++;busy='Copiez melodiile… '+i+' / '+fs.length;
@@ -156,9 +165,9 @@ function render(root,full){
   el('.mu-fo').onclick=function(){
     if(window.showDirectoryPicker||DIR_OK){pick();return}
     A.sheet('Alege muzica','<p style="opacity:.85;margin-bottom:10px;line-height:1.45">Chrome-ul de pe telefon ('+(CHROME||'?')+') nu știe încă să aleagă un folder întreg. Actualizează <b>Google Chrome</b> din Magazin Play / AppGallery (versiunea 132 sau mai nouă) și apoi folderul se alege dintr-o apăsare.</p>'+
-      '<p style="opacity:.85;margin-bottom:12px;line-height:1.45">Până atunci: <b>Încearcă folderul</b> (pe unele telefoane merge) sau <b>Alege fișierele</b> — în fereastra <b>Fișiere</b> intră în folder, apasă <b>⋮</b> (sus, dreapta) → <b>Selectează tot</b>, apoi <b>Deschide</b>. Lista veche se înlocuiește.</p>'+
-      '<div class="btns"><button class="mb pri" id="mupk">📁 Încearcă folderul</button><button class="mb" id="mupf">🎵 Alege fișierele</button><button class="mb" id="muno">Renunță</button></div>',function(b){
-      $('#mupk',b).onclick=function(){A.closePanel();pickInput()};$('#mupf',b).onclick=function(){A.closePanel();pickFiles()};$('#muno',b).onclick=A.closePanel})};
+      '<p style="opacity:.85;margin-bottom:12px;line-height:1.45">Până atunci apasă <b>🎵 Alege melodiile</b>: intri în folderul cu muzică și alegi o melodie (sau mai multe, dacă te lasă). După fiecare alegere te întreb dacă mai vrei una din același folder. Lista veche se înlocuiește cu cele alese acum.</p>'+
+      '<div class="btns"><button class="mb pri" id="mupf">🎵 Alege melodiile</button><button class="mb" id="mupk">📁 Încearcă folderul</button><button class="mb" id="muno">Renunță</button></div>',function(b){
+      $('#mupk',b).onclick=function(){A.closePanel();pickInput()};$('#mupf',b).onclick=function(){A.closePanel();pickFiles(true)};$('#muno',b).onclick=A.closePanel})};
   el('.mu-cl').onclick=function(){if(!tracks.length)return;A.sheet('Golește lista','<p style="opacity:.8;margin-bottom:12px">Scot toate cele '+tracks.length+' melodii din aplicație? Fișierele de pe telefon rămân neatinse.</p><div class="btns"><button class="mb danger" id="mucl">Golește</button><button class="mb" id="muno">Renunță</button></div>',function(b){
     $('#mucl',b).onclick=function(){ma.pause();ma.removeAttribute('src');curId=null;clearAll();S.mu.dir='';A.save();A.closePanel();upd()};$('#muno',b).onclick=A.closePanel})};
   el('.mu-q').oninput=function(){q=this.value.trim().toLowerCase();list()};

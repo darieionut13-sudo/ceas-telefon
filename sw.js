@@ -1,4 +1,4 @@
-var C='ceas-v9';
+var C='ceas-v10';
 self.addEventListener('install',function(e){e.waitUntil(caches.open(C).then(function(c){return c.addAll(['./','./index.html','./manifest.json','./icon.svg','./icon-192.png','./modes.js','./modes.css','./ro.js','./themes.js','./themes.css','./pauze.js','./muzica.js','./craciun.js'])}));self.skipWaiting()});
 self.addEventListener('activate',function(e){e.waitUntil(caches.keys().then(function(ks){return Promise.all(ks.filter(function(k){return k!==C}).map(function(k){return caches.delete(k)}))}));self.clients.claim()});
 self.addEventListener('fetch',function(e){
