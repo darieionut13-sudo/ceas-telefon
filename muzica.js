@@ -49,7 +49,7 @@ function play(id){
   meta(t);upd();
 }
 function toggle(){
-  if(!tracks.length){pick(true);return}
+  if(!tracks.length){A.toast('Alege întâi folderul cu muzică');return}
   if(!curId||!ma.src){play(S.mu.last&&idx(S.mu.last)>=0?S.mu.last:tracks[0].id);return}
   if(ma.paused){if(A.radioStop)A.radioStop();ma.play().catch(function(){})}else ma.pause();
 }
@@ -82,23 +82,30 @@ if('mediaSession' in navigator){var ms=navigator.mediaSession;
 }
 
 /* ---------- alegerea folderului ---------- */
-function pick(folder){
+// Folderul ales ÎNLOCUIEȘTE lista: rămân doar melodiile din el (inclusiv subfoldere).
+// Dacă telefonul nu știe să aleagă foldere, deschide alegerea de fișiere: selectezi toate melodiile din folder.
+var DIR_OK=(function(){var u=navigator.userAgent,i=document.createElement('input');if(!('webkitdirectory' in i))return false;
+  if(!/Android/.test(u))return true;var m=u.match(/Chrome\/(\d+)/);return !!m&&+m[1]>=132})();
+function pick(){
   var inp=document.createElement('input');inp.type='file';inp.multiple=true;
-  if(folder){inp.setAttribute('webkitdirectory','');inp.setAttribute('directory','')}else inp.accept='audio/*';
+  if(DIR_OK){inp.setAttribute('webkitdirectory','');inp.setAttribute('directory','')}else inp.accept='audio/*';
   inp.style.display='none';document.body.appendChild(inp);
-  inp.onchange=function(){var fs=[].slice.call(inp.files||[]);inp.remove();addFiles(fs,folder)};
+  inp.onchange=function(){var fs=[].slice.call(inp.files||[]);inp.remove();if(fs.length)addFiles(fs,true)};
   inp.click();
+}
+function folderOf(fs){
+  var p=(fs[0]&&fs[0].webkitRelativePath)||'';return p?p.split('/')[0]:'';
 }
 function addFiles(fs,replace){
   fs=fs.filter(function(f){return /^audio\//.test(f.type)||AUD.test(f.name)});
   if(!fs.length){A.toast('Nu am găsit melodii acolo');return}
   fs.sort(function(a,b){return (a.webkitRelativePath||a.name).localeCompare(b.webkitRelativePath||b.name,'ro',{numeric:true})});
-  if(replace){ma.pause();ma.removeAttribute('src');curId=null;clearAll()}
+  if(replace){ma.pause();ma.removeAttribute('src');curId=null;S.mu.last=null;clearAll();S.mu.dir=folderOf(fs);A.save()}
   if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(function(){});
   var base=Date.now(),o0=tracks.length?tracks[tracks.length-1].o+1:0,i=0,fail=0;
   busy='Copiez melodiile… 0 / '+fs.length;upd();
   (function next(){
-    if(i>=fs.length){busy='';upd();A.toast(fs.length+' melodii adăugate'+(fail?' (unele nu au încăput în memorie)':''));return}
+    if(i>=fs.length){busy='';upd();A.toast((S.mu.dir?'📁 '+S.mu.dir+': ':'')+fs.length+' melodii în listă'+(fail?' (unele nu au încăput în memorie)':''));return}
     var f=fs[i],folderName=(f.webkitRelativePath||'').split('/').slice(-2,-1)[0]||'';
     var t={id:base+'-'+i,n:f.name,f:folderName,o:o0+i};
     putTrack(t,f).then(function(ok){if(!ok)fail++;tracks.push(t);i++;busy='Copiez melodiile… '+i+' / '+fs.length;
@@ -115,7 +122,8 @@ function render(root,full){
     '<div class="mu-bar"><span class="mu-c">0:00</span><input type="range" class="mu-seek" min="0" max="1000" value="0"><span class="mu-d">0:00</span></div>'+
     '<div class="mu-ctl"><button class="mb mu-sh" title="Amestecă">🔀</button><button class="mb mu-pr">⏮</button><button class="mb pri mu-pp">▶</button><button class="mb mu-nx">⏭</button><button class="mb mu-rp" title="Repetă">🔁</button></div>'+
     '<div class="mu-vol"><span>🔈</span><input type="range" class="mu-v" min="0" max="100" value="'+Math.round(S.mu.vol*100)+'"><span>🔊</span></div>'+
-    '<div class="mu-act"><button class="mb mu-fo">📁 Alege folderul</button><button class="mb mu-ad">➕ Adaugă melodii</button><button class="mb mu-cl">🗑</button></div>'+
+    '<div class="mu-act"><button class="mb mu-fo">📁 '+(tracks.length?'Schimbă folderul':'Alege folderul')+'</button><button class="mb mu-cl" title="Golește lista">🗑</button></div>'+
+    '<div class="mu-dir"></div>'+
     '<div class="mu-busy"></div><input class="inp mu-q" placeholder="Caută în listă…"><div class="mu-list"></div></div>';
   var el=function(s){return $(s,root)},seeking=false,q='',lastList='';
   el('.mu-pp').onclick=toggle;el('.mu-pr').onclick=function(){step(-1)};el('.mu-nx').onclick=function(){step(1)};
@@ -123,9 +131,12 @@ function render(root,full){
   el('.mu-rp').onclick=function(){S.mu.rep={all:'one',one:'off',off:'all'}[S.mu.rep];A.save();A.toast({all:'Repetă toată lista',one:'Repetă melodia',off:'Fără repetare'}[S.mu.rep]);draw()};
   el('.mu-v').oninput=function(){S.mu.vol=this.value/100;ma.volume=S.mu.vol;A.save()};
   var sk=el('.mu-seek');sk.oninput=function(){seeking=true};sk.onchange=function(){if(ma.duration)ma.currentTime=sk.value/1000*ma.duration;seeking=false};
-  el('.mu-fo').onclick=function(){pick(true)};el('.mu-ad').onclick=function(){pick(false)};
+  el('.mu-fo').onclick=function(){
+    if(DIR_OK){pick();return}
+    A.sheet('Alege melodiile','<p style="opacity:.85;margin-bottom:12px;line-height:1.45">Telefonul tău nu permite alegerea directă a unui folder.<br>În fereastra care se deschide <b>intră în folderul cu muzică</b>, ține apăsat pe o melodie, apoi apasă <b>Selectează tot</b> și <b>OK</b>.<br><br>Lista veche se înlocuiește cu melodiile alese.</p><div class="btns"><button class="mb pri" id="mupk">Deschide</button><button class="mb" id="muno">Renunță</button></div>',function(b){
+      $('#mupk',b).onclick=function(){A.closePanel();pick()};$('#muno',b).onclick=A.closePanel})};
   el('.mu-cl').onclick=function(){if(!tracks.length)return;A.sheet('Golește lista','<p style="opacity:.8;margin-bottom:12px">Scot toate cele '+tracks.length+' melodii din aplicație? Fișierele de pe telefon rămân neatinse.</p><div class="btns"><button class="mb danger" id="mucl">Golește</button><button class="mb" id="muno">Renunță</button></div>',function(b){
-    $('#mucl',b).onclick=function(){ma.pause();ma.removeAttribute('src');curId=null;clearAll();A.closePanel();upd()};$('#muno',b).onclick=A.closePanel})};
+    $('#mucl',b).onclick=function(){ma.pause();ma.removeAttribute('src');curId=null;clearAll();S.mu.dir='';A.save();A.closePanel();upd()};$('#muno',b).onclick=A.closePanel})};
   el('.mu-q').oninput=function(){q=this.value.trim().toLowerCase();list()};
   el('.mu-list').onclick=function(e){var r=e.target.closest('[data-id]');if(r){if(r.dataset.id===curId)toggle();else play(r.dataset.id)}};
   function list(){
@@ -142,6 +153,8 @@ function render(root,full){
     el('.mu-ti small').textContent=x?(x.a||t.f||''):(tracks.length?'apasă ▶ ca să pornești':'alege un folder de pe telefon');
     el('.mu-pp').textContent=playing?'⏸':'▶';el('.mu-art').classList.toggle('spin',playing);
     el('.mu-sh').classList.toggle('on',S.mu.shuf);el('.mu-rp').classList.toggle('on',S.mu.rep!=='off');el('.mu-rp').textContent=S.mu.rep==='one'?'🔂':'🔁';
+    el('.mu-fo').textContent='📁 '+(tracks.length?'Schimbă folderul':'Alege folderul');
+    el('.mu-dir').textContent=tracks.length?'📁 '+(S.mu.dir||'melodiile alese')+' · '+tracks.length+' melodii':'';el('.mu-dir').style.display=tracks.length?'':'none';
     el('.mu-busy').textContent=busy;el('.mu-busy').style.display=busy?'':'none';
     prog();list();
   }

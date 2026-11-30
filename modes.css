@@ -354,6 +354,7 @@ body.split #side{display:flex;flex-direction:column;position:fixed;top:0;right:0
 .mu-ctl .mu-sh,.mu-ctl .mu-rp{opacity:.45}.mu-ctl .on{opacity:1;border-color:var(--a)}
 .mu-act{display:flex;gap:6px;flex-wrap:wrap}.mu-act .mb{padding:6px 12px;min-height:36px;font-size:13px}
 .mu-act .mu-fo{flex:1}
+.mu-dir{font-size:12px;opacity:.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mu-busy{font-size:13px;color:var(--a)}
 .mu-q{padding:8px 12px;font-size:14px}
 .mu-list{display:flex;flex-direction:column;gap:2px}
