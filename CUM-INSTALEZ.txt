@@ -1,4 +1,4 @@
-CEAS - 35 de stiluri  (pentru Huawei Y7 2019)
+CEAS - 38 de stiluri  (pentru Huawei Y7 2019)
 =============================================
 
 VARIANTA A - cea mai simplă (fără internet)
@@ -22,11 +22,15 @@ ECRANUL SĂ NU SE STINGĂ
 FOLOSIRE
 - Atinge ecranul: apare meniul (☰ Moduri, Ceasuri, ⚙ Setări).
 - Glisează stânga/dreapta: ceasul următor/anterior.
-- Ceasuri: 35 de stiluri, inclusiv Crăciun (Noapte de iarnă, Brad, Ghirlandă, Până la Crăciun,
+- Ceasuri: 38 de stiluri, inclusiv Crăciun (Munți de Crăciun, Spiriduși, Moș Crăciun – animate;
+  Noapte de iarnă, Brad, Ghirlandă, Până la Crăciun,
   Cadou, Turtă dulce, Glob), Aloha (Aloha, Albăstrel, Planetă roz) și Minimal mare
   (Uriaș, Stivă, Contur, Pastel, Hârtie).
 - ☰ Moduri: Ceas, Sumar (5 variante – glisează stânga/dreapta; atinge citatul pentru altul), Vreme, Azi (sărbători, onomastici, luna, proverb), Evenimente (numărători
   inverse setate de tine), Cronometru/Temporizator/Pomodoro, Radio, Ramă foto, Lumină de veghe.
+- Muzică (☰ Moduri): „📁 Alege folderul” și selectează folderul cu melodii de pe telefon. Melodiile
+  se copiază în aplicație și rămân și după închidere. Cardul „🎵 Muzică” din bara de jos (în Ceas
+  și în Sumar) deschide în dreapta playerul cu comenzi și lista de melodii; ✕ îl închide.
 - Pauze sănătoase (☰ Moduri): în program (implicit L–V, 9–18) îți amintește să te miști (45 min),
   să bei apă (60 min) și să-ți odihnești ochii (20 min). Poți amâna 5 minute sau sări peste;
   nu întrerupe o sesiune Pomodoro. Intervalele și programul se schimbă din același ecran.

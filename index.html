@@ -257,7 +257,7 @@ var $$=function(s,r){return Array.prototype.slice.call((r||document).querySelect
 var stage=$('#stage');
 
 /* ---------- settings ---------- */
-var DEF={face:0,mode:'ceas',h24:true,sec:true,date:true,accent:'#00e5ff',bright:100,night:false,autoNight:false,cycle:0,shift:true,wake:true,autoFs:true,wWeather:true,wEvent:true,wToday:true,wRadio:true};
+var DEF={face:0,mode:'ceas',h24:true,sec:true,date:true,accent:'#00e5ff',bright:100,night:false,autoNight:false,cycle:0,shift:true,wake:true,autoFs:true,wWeather:true,wEvent:true,wToday:true,wRadio:true,wMusic:true};
 var S=Object.assign({},DEF);
 try{Object.assign(S,JSON.parse(localStorage.getItem('ceas20')||'{}'))}catch(e){}
 function save(){try{localStorage.setItem('ceas20',JSON.stringify(S))}catch(e){}}
@@ -575,7 +575,7 @@ face({name:'Binar',cat:'Futurist',cls:'binary',sw:'#00e5ff',init:function(root){
    ENGINE
    ========================================================= */
 var cur=null,lastSec=-1,lastFrame=0,lastSwitch=Date.now();
-var MODES=[{id:'ceas',name:'Ceas',icon:'🕰️',desc:'35 de stiluri'}],WIDGETS=[];
+var MODES=[{id:'ceas',name:'Ceas',icon:'🕰️',desc:'38 de stiluri'}],WIDGETS=[];
 function setU(){var W=stage.clientWidth||innerWidth,H=stage.clientHeight||innerHeight;document.documentElement.style.setProperty('--u',(Math.min(W,H*1.6)/100)+'px')}
 function clearStage(){if(cur&&cur.destroy)try{cur.destroy()}catch(e){}cur=null;stage.innerHTML='';stage.removeAttribute('style');applyShift()}
 function startTick(r){var d=new Date();if(cur.tick)cur.tick(d,parts(d),true);lastSec=d.getSeconds()}
@@ -589,10 +589,10 @@ function setFace(i,quiet){
   if(!$('#pn').classList.contains('hide')&&panelMode==='gal')renderGallery();
   updateWidgets();
 }
-function setMode(id){
+function setMode(id,keepSide){
   if(id==='ceas'){setFace(S.face,true);return}
   var m=MODES.filter(function(x){return x.id===id})[0];if(!m){setFace(S.face,true);return}
-  if(side){closeSide(true);document.body.classList.remove('split');setU()}
+  if(side&&!keepSide){closeSide(true);document.body.classList.remove('split');setU()}
   S.mode=id;save();clearStage();stage.className='mode m-'+id;document.body.classList.add('inmode');
   document.documentElement.style.setProperty('--a',S.accent);
   var r=m.init(stage)||{};if(typeof r==='function')r={tick:r};
@@ -601,13 +601,14 @@ function setMode(id){
   updateWidgets();
 }
 function render(){if(S.mode&&S.mode!=='ceas')setMode(S.mode);else setFace(S.face,true)}
+function rerender(){if(S.mode==='ceas')setFace(S.face,true);else setMode(S.mode,true)}
 function go(dir){if(S.mode!=='ceas'){if(cur&&cur.swipe)cur.swipe(dir);return}lastSwitch=Date.now();setFace(S.face+dir)}
 function updateWidgets(){
   var w=$('#wbar'),h=[];
-  if(S.mode==='ceas'&&!side)WIDGETS.forEach(function(x,i){var t='';try{t=x.f()}catch(e){}if(t)h.push('<span data-w="'+i+'"'+(x.p?' class="tap"':'')+'>'+t+'</span>')});
+  var sm=S.mode==='sumar';if((S.mode==='ceas'||sm)&&!side)WIDGETS.forEach(function(x,i){if(sm&&!(x.p&&x.p.sumar))return;var t='';try{t=x.f()}catch(e){}if(t)h.push('<span data-w="'+i+'"'+(x.p?' class="tap"':'')+'>'+t+'</span>')});
   var html=h.join('');if(w.innerHTML!==html)w.innerHTML=html;
   var on=h.length>0;w.className=on?'on':'';
-  if(document.body.classList.contains('wb')!==on){document.body.classList.toggle('wb',on);setU();if(S.mode==='ceas')setFace(S.face,true)}
+  if(document.body.classList.contains('wb')!==on){document.body.classList.toggle('wb',on);setU();rerender()}
 }
 /* ---------- ecran împărțit 60/40 cu detalii ---------- */
 var side=null;
@@ -618,11 +619,11 @@ function openSide(i){
   document.body.classList.add('split');hideUI();
   side={i:i,r:{}};try{side.r=w.p.render($('.sd-b',el))||{}}catch(e){}
   $('#sdx').onclick=function(){closeSide()};
-  setU();updateWidgets();setFace(S.face,true);
+  setU();updateWidgets();rerender();
 }
 function closeSide(keep){
   if(!side)return;try{if(side.r.destroy)side.r.destroy()}catch(e){}side=null;$('#side').innerHTML='';
-  if(keep)return;document.body.classList.remove('split');setU();updateWidgets();if(S.mode==='ceas')setFace(S.face,true);
+  if(keep)return;document.body.classList.remove('split');setU();updateWidgets();rerender();
 }
 $('#wbar').addEventListener('click',function(e){var s=e.target.closest&&e.target.closest('[data-w]');if(s)openSide(+s.getAttribute('data-w'))});
 function loop(ts){
@@ -698,6 +699,7 @@ function renderSettings(){
   h+=tg('wEvent','Următorul eveniment','din modul Evenimente');
   h+=tg('wToday','Sărbători și onomastici');
   h+=tg('wRadio','Radio','atinge-l ca să alegi sau să oprești postul');
+  h+=tg('wMusic','Muzică','melodiile tale; apare și în Sumar');
   h+='<div class="sr"><div><small>Atinge oricare informație de jos ca să vezi detalii în dreapta ecranului; ✕ te întoarce la ceas.</small></div></div>';
   h+='<div class="cat">Ecran</div>';
   h+=tg('wake','Ține ecranul aprins','<span id="wst">'+wakeStatus()+'</span>');
@@ -755,5 +757,7 @@ document.addEventListener('DOMContentLoaded',function(){
 <script src="modes.js"></script>
 <script src="themes.js"></script>
 <script src="pauze.js"></script>
+<script src="muzica.js"></script>
+<script src="craciun.js"></script>
 </body>
 </html>

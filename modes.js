@@ -281,12 +281,14 @@ let rState='stop',rCur=null,rSleep=0,rSleepEnd=0;
 const blocked=u=>location.protocol==='https:'&&/^http:/.test(u);
 function rPlay(st){
   if(!st)return;if(blocked(st.u)){A.toast('Postul are adresă http și nu merge din pagina https');return}
+  if(A.musicPause)A.musicPause();
   rCur=st;S.radio.last=st;A.save();rState='load';rUpd();
   au.src=st.u;au.volume=S.radio.vol;au.play().catch(()=>{rState='err';rUpd();A.toast('Postul nu răspunde – încearcă altul')});
   if(st.id)rb('/json/url/'+st.id).catch(()=>{});
   if('mediaSession' in navigator){try{navigator.mediaSession.metadata=new MediaMetadata({title:st.n,artist:'Radio',artwork:st.f?[{src:st.f}]:[]})}catch(e){}}
 }
 function rStop(){au.pause();au.removeAttribute('src');au.load();rState='stop';rUpd()}
+A.radioStop=()=>{if(rState!=='stop')rStop()};
 au.addEventListener('playing',()=>{rState='play';rUpd()});
 au.addEventListener('waiting',()=>{if(rState==='play'){rState='load';rUpd()}});
 au.addEventListener('error',()=>{if(rState!=='stop'){rState='err';rUpd()}});

@@ -1,4 +1,4 @@
-# Ceas – 35 de stiluri + moduri utile
+# Ceas – 38 de stiluri + moduri utile
 
 Transformă un telefon Android vechi într-un ceas de noptieră/birou.
 
