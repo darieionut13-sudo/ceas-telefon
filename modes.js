@@ -275,7 +275,7 @@ A.mode({id:'timer',name:'Cronometru',icon:'⏱️',desc:'temporizator și Pomodo
 def('radio',{fav:[],last:null,vol:0.8});
 const RB=['https://de1.api.radio-browser.info','https://de2.api.radio-browser.info','https://fi1.api.radio-browser.info'];
 function rb(path){let i=0;const go=()=>fetch(RB[i]+path).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).catch(e=>{if(++i<RB.length)return go();throw e});return go()}
-const toSt=s=>({n:(s.name||'').trim(),u:s.url_resolved||s.url,f:s.favicon||'',id:s.stationuuid,c:(s.codec||'')+(s.bitrate?' '+s.bitrate+'k':''),tg:(s.tags||'').split(',').slice(0,3).join(', ')});
+const toSt=s=>({n:(s.name||'').trim(),u:[s.url_resolved,s.url].filter(x=>/^https:/i.test(x||''))[0]||s.url_resolved||s.url,f:s.favicon||'',id:s.stationuuid,c:(s.codec||'')+(s.bitrate?' '+s.bitrate+'k':''),tg:(s.tags||'').split(',').slice(0,3).join(', ')});
 const au=new Audio();au.preload='none';au.volume=S.radio.vol;
 let rState='stop',rCur=null,rSleep=0,rSleepEnd=0;
 const blocked=u=>location.protocol==='https:'&&/^http:/.test(u);
@@ -298,6 +298,8 @@ setInterval(()=>{
     if(left<=0){rStop();rSleepEnd=0;rSleep=0;au.volume=S.radio.vol;rUpd()}else if(left<15000)au.volume=S.radio.vol*left/15000}
 },500);
 W(()=>rState==='play'||rState==='load'?'♪ '+esc(rCur?rCur.n:'Radio'):(S.wRadio?'📻 Radio':''));
+// doar posturi https: cele http sunt blocate pe pagina https
+S.radio.fav=S.radio.fav.filter(f=>/^https:/i.test(f.u||''));if(S.radio.last&&!/^https:/i.test(S.radio.last.u||''))S.radio.last=null;
 const isFav=st=>S.radio.fav.some(f=>f.id===st.id);
 A.mode({id:'radio',name:'Radio',icon:'📻',desc:'posturi din România și din lume',init(root){
   root.innerHTML='<div class="mw rd"><div class="rd-l"><div class="card2 rd-p"><img class="rd-logo" alt=""><div class="rd-i"><div class="rd-n"></div><div class="muted sm rd-s"></div></div><button class="rd-play noui"></button></div>'+
@@ -334,8 +336,8 @@ A.mode({id:'radio',name:'Radio',icon:'📻',desc:'posturi din România și din l
       let c=null;try{c=JSON.parse(localStorage.getItem('ceasRadio')||'null')}catch(e){}
       if(c&&Date.now()-c.t<864e5){showList(c.l,'');return}
       list.innerHTML='<div class="muted pad">Se încarcă posturile…</div>';
-      rb('/json/stations/bycountrycodeexact/RO?order=clickcount&reverse=true&limit=120&hidebroken=true').then(j=>{
-        const seen={},L=j.map(toSt).filter(s=>s.u&&s.n&&!seen[s.n.toLowerCase()]&&(seen[s.n.toLowerCase()]=1));
+      rb('/json/stations/bycountrycodeexact/RO?order=clickcount&reverse=true&limit=200&hidebroken=true').then(j=>{
+        const seen={},L=j.map(toSt).filter(s=>/^https:/i.test(s.u)&&s.n&&!seen[s.n.toLowerCase()]&&(seen[s.n.toLowerCase()]=1));
         try{localStorage.setItem('ceasRadio',JSON.stringify({t:Date.now(),l:L}))}catch(e){}
         if(tab==='ro')showList(L,'Nicio stație găsită');
       }).catch(()=>{list.innerHTML='<div class="muted pad">Fără conexiune la internet</div>'});
@@ -346,7 +348,7 @@ A.mode({id:'radio',name:'Radio',icon:'📻',desc:'posturi din România și din l
     qt=setTimeout(()=>{list.innerHTML='<div class="muted pad">Caut…</div>';
       const by=/^[a-zăâîșț ]+$/i.test(v)&&v.length<12&&v.indexOf(' ')<0?'/json/stations/search?tag='+encodeURIComponent(v.toLowerCase())+'&':'/json/stations/search?name='+encodeURIComponent(v)+'&';
       Promise.all([rb('/json/stations/search?name='+encodeURIComponent(v)+'&limit=40&hidebroken=true&order=clickcount&reverse=true'),rb(by+'limit=40&hidebroken=true&order=clickcount&reverse=true').catch(()=>[])])
-        .then(r=>{const seen={},L=r[0].concat(r[1]).map(toSt).filter(s=>s.u&&s.n&&!seen[s.id]&&(seen[s.id]=1));showList(L,'Niciun rezultat')})
+        .then(r=>{const seen={},L=r[0].concat(r[1]).map(toSt).filter(s=>/^https:/i.test(s.u)&&s.n&&!seen[s.id]&&(seen[s.id]=1));showList(L,'Niciun rezultat')})
         .catch(()=>{list.innerHTML='<div class="muted pad">Fără conexiune la internet</div>'})},450)};
   $$('.tabs button',root).forEach(b=>b.onclick=()=>{tab=b.dataset.r;load()});
   load();
@@ -681,11 +683,11 @@ function pRadio(root){
   }
   let c=null;try{c=JSON.parse(localStorage.getItem('ceasRadio')||'null')}catch(e){}
   if(c&&Date.now()-c.t<864e5)ro=c.l;
-  else rb('/json/stations/bycountrycodeexact/RO?order=clickcount&reverse=true&limit=120&hidebroken=true').then(j=>{
-    const seen={};ro=j.map(toSt).filter(s=>s.u&&s.n&&!seen[s.n.toLowerCase()]&&(seen[s.n.toLowerCase()]=1));
+  else rb('/json/stations/bycountrycodeexact/RO?order=clickcount&reverse=true&limit=200&hidebroken=true').then(j=>{
+    const seen={};ro=j.map(toSt).filter(s=>/^https:/i.test(s.u)&&s.n&&!seen[s.n.toLowerCase()]&&(seen[s.n.toLowerCase()]=1));
     try{localStorage.setItem('ceasRadio',JSON.stringify({t:Date.now(),l:ro}))}catch(e){}drawList()}).catch(()=>{ro=[];drawList()});
   let qt;inp.oninput=()=>{clearTimeout(qt);q=inp.value.trim();if(q.length<2){res=null;drawList();return}
-    qt=setTimeout(()=>{rb('/json/stations/search?name='+encodeURIComponent(q)+'&limit=40&hidebroken=true&order=clickcount&reverse=true').then(j=>{const seen={};res=j.map(toSt).filter(s=>s.u&&s.n&&!seen[s.id]&&(seen[s.id]=1));drawList()}).catch(()=>{res=[];drawList()})},450)};
+    qt=setTimeout(()=>{rb('/json/stations/search?name='+encodeURIComponent(q)+'&limit=40&hidebroken=true&order=clickcount&reverse=true').then(j=>{const seen={};res=j.map(toSt).filter(s=>/^https:/i.test(s.u)&&s.n&&!seen[s.id]&&(seen[s.id]=1));drawList()}).catch(()=>{res=[];drawList()})},450)};
   drawList();
   return {destroy:hook(player)};
 }
