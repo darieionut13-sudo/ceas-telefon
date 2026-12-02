@@ -2,7 +2,9 @@
    GestureController – recunoaște gesturile mâinii cu camera frontală
    (MediaPipe Hand Landmarker, rulează local în browser).
    Nu știe nimic despre ceas: doar emite evenimente simple:
-     swipeLeft, swipeRight, pinch, pinchDrag(pași), openPalmHold, fistHold, fingers(n)
+     cursor({x,y,on}) – punctul condus de arătător (x,y între 0 și 1 pe ecran)
+     click({x,y})     – ai ridicat și degetul mijlociu
+     pinchDrag(pași), openPalmHold, fistHold
    plus pentru interfață: status(text), hand(bool), progress({pose,p}), frame({lm,video,info}).
    Imaginile nu se salvează și nu se trimit nicăieri.
    ========================================================= */
@@ -18,7 +20,6 @@ var CFG={
   PINCH_OFF:0.60,         // ciupit NU peste acest raport (histerezis)
   PINCH_RELEASE_FRAMES:3, // eliberarea se acceptă după atâtea cadre la rând
   PINCH_REACH:1.05,       // la ciupit arătătorul rămâne în față (vârf/încheietură > 1,05 palme); la pumn e strâns → nu e ciupit
-  TAP_MS:900,             // un ciupit mai scurt de atât, fără mișcare, e „click”
   DRAG_START:0.6,         // ciupit + mișcare: pornește reglajul după 0,6 palme pe verticală
   DRAG_STEP:0.5,          // un pas de reglaj = 0,5 palme
   SMOOTH:0.6,             // netezirea pozițiilor (lerp pe cadru)
@@ -26,17 +27,20 @@ var CFG={
   HOLD_MS:1000,           // cât ții palma / pumnul / degetele
   HOLD_GRACE:3,           // cadre ratate tolerate în timpul ținerii
   HOLD_MOVE:1.2,          // dacă mâna se mută mai mult de atâtea palme, ținerea o ia de la capăt
-  SWIPE_MS:550,           // swipe = mișcare orizontală făcută în cel mult atât timp
-  SWIPE_MIN:0.08,         // … de cel puțin 8% din lățimea imaginii
-  SWIPE_PALMS:2.5,        // … și de cel puțin 2,5 lungimi de palmă (merge și la 0,5 m, și la 2 m)
-  SWIPE_RATIO:0.6,        // … cu mișcarea verticală sub 60% din cea orizontală
+  CUR_BOX:[0.18,0.12,0.82,0.72], // zona din imagine (stânga,sus,dreapta,jos) care acoperă tot ecranul → nu trebuie să întinzi mâna până la margini
+  CUR_SLOW:0.25,          // netezire cursor când mâna e aproape nemișcată (tremurul nu se vede)
+  CUR_FAST:0.8,           // … și când o miști repede (urmărește fără întârziere)
+  CUR_SPEED:0.04,         // viteza (fracție din ecran pe cadru) la care se trece la netezirea rapidă
+  CUR_HIDE_MS:500,        // cursorul dispare după atâta timp fără deget arătător
+  CLICK_FRAMES:2,         // degetul mijlociu trebuie văzut ridicat atâtea cadre la rând
+  CLICK_COOLDOWN:450,     // pauză între două clicuri (ms)
   FINGER_EXT:1.15,        // deget întins: vârful e cu 15% mai departe de încheietură decât articulația
   MIN_FRAMES:3,           // mâna trebuie văzută atâtea cadre înainte de orice gest
   MP:'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14',
   MODEL:'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task'
 };
 
-var HOLDABLE={palm:'openPalmHold',fist:'fistHold',f1:1,f2:2,f3:3,f4:4};
+var HOLDABLE={palm:'openPalmHold',fist:'fistHold'};
 
 function GestureController(){
   this.cfg=CFG;this.h={};this.lm=null;this.running=false;this.stream=null;this.delegate='';
@@ -49,7 +53,8 @@ P._emit=function(ev,a){(this.h[ev]||[]).forEach(function(f){try{f(a)}catch(e){co
 // comenzile trec prin pauza de după comandă; evenimentele de interfață nu
 P._cmd=function(ev,a,now){if(now-this.lastCmd<CFG.COOLDOWN)return false;this.lastCmd=now;this._emit(ev,a);return true};
 P._reset=function(){
-  this.seen=0;this.sx=null;this.sy=null;this.hist=[];
+  this.seen=0;this.sx=null;this.sy=null;
+  this.cur=null;this.curHist=[];this.curT=0;this.curOn=false;this.twoN=0;this.armed=false;this.lastClick=0;
   this.pinching=false;this.offN=0;this.pin=null;
   this.hold={pose:'',t0:0,miss:0,fired:false,x0:0,y0:0};
   this.lastCmd=this.lastCmd||0;
@@ -71,7 +76,7 @@ P.start=function(){
     })
     .then(function(){self.running=true;self._reset();self.lastVT=-1;self.lastRun=0;self._emit('status','Activ');self._loop()});
 };
-P.stop=function(){this.running=false;cancelAnimationFrame(this.raf);clearTimeout(this.to);this._stopCam();this._reset();this._emit('hand',false);this._emit('progress',null)};
+P.stop=function(){this.running=false;cancelAnimationFrame(this.raf);clearTimeout(this.to);this._stopCam();this._reset();this._emit('hand',false);this._emit('progress',null);this._emit('cursor',{on:false})};
 P._stopCam=function(){if(this.stream){this.stream.getTracks().forEach(function(t){t.stop()});this.stream=null}this.video.srcObject=null};
 
 P._load=function(){
@@ -113,7 +118,7 @@ P._frame=function(res,now){
   var lm=res&&res.landmarks&&res.landmarks[0];
   if(!lm){
     if(this.seen)this._emit('hand',false);
-    this.seen=0;this.hist=[];this.sx=null;this.pinching=false;this.pin=null;this.hold.pose='';this._emit('progress',null);
+    this.seen=0;this.sx=null;this.pinching=false;this.pin=null;this.hold.pose='';this._emit('progress',null);this._curOff();
     this._emit('frame',{lm:null,video:this.video,info:null});return;
   }
   // coordonate în metri (worldLandmarks) dacă există; altfel cele din imagine, corectate cu proporția
@@ -124,8 +129,8 @@ P._frame=function(res,now){
   var palm=d3(w[0],w[9])||1e-6;
   // ciupit raportat la palmă, în 3D; minimul dintre 4–8 și 4–7×1,1 pentru robustețe
   var ratio=Math.min(d3(w[4],w[8]),d3(w[4],w[7])*1.1)/palm;
-  // degete întinse (fără degetul mare)
-  var n=0;for(var i=0;i<4;i++)if(d3(w[0],w[FING[i][0]])>d3(w[0],w[FING[i][1]])*CFG.FINGER_EXT)n++;
+  // degete întinse (fără degetul mare): e[0]=arătător, e[1]=mijlociu, e[2]=inelar, e[3]=mic
+  var e=[],n=0;for(var i=0;i<4;i++){e[i]=d3(w[0],w[FING[i][0]])>d3(w[0],w[FING[i][1]])*CFG.FINGER_EXT;if(e[i])n++}
   var thumb=d3(w[4],w[5])/palm>0.55&&d3(w[4],w[17])>d3(w[2],w[17]);
 
   // poziția palmei în imagine (din perspectiva ta), netezită
@@ -136,10 +141,11 @@ P._frame=function(res,now){
 
   // histerezis pentru ciupit
   var reach=d3(w[0],w[8])/palm;
-  if(!this.pinching){if(ratio<CFG.PINCH_ON&&reach>CFG.PINCH_REACH){this.pinching=true;this.offN=0;this.pin={t:now,y:y,ref:y,drag:false}}}
+  // (cât timp cursorul e activ nu pornesc ciupitul: degetul mare lipit de mână nu trebuie să schimbe luminozitatea)
+  if(!this.pinching){if(ratio<CFG.PINCH_ON&&reach>CFG.PINCH_REACH&&!this.curOn){this.pinching=true;this.offN=0;this.pin={t:now,y:y,ref:y,drag:false}}}
   else if(ratio>CFG.PINCH_OFF){if(++this.offN>=CFG.PINCH_RELEASE_FRAMES)this._release(now)}else this.offN=0;
 
-  var pose=this.pinching?'pinch':n===4&&thumb?'palm':n===0?'fist':'f'+n;
+  var pose=this.pinching?'pinch':n===4&&thumb?'palm':n===0?'fist':e[0]&&!e[2]&&!e[3]?(e[1]?'two':'point'):'f'+n;
   var info={reach:reach,ratio:ratio,fingers:n,thumb:thumb,pose:pose,palm:palmImg,ms:this.ms,delegate:this.delegate};
   this._emit('frame',{lm:lm,video:this.video,info:info});
   if(this.seen<CFG.MIN_FRAMES)return;
@@ -150,18 +156,14 @@ P._frame=function(res,now){
     if(!p.drag&&Math.abs(up)>CFG.DRAG_START){p.drag=true;p.ref=y}
     if(p.drag){var st=(p.ref-y)/(CFG.DRAG_STEP*palmImg),k=st>0?Math.floor(st):Math.ceil(st);
       if(k){p.ref-=k*CFG.DRAG_STEP*palmImg;this._emit('pinchDrag',k)}}
-    this.hist=[];this._holdReset();return;
+    this._holdReset();this._curOff();return;
   }
 
-  // swipe: mișcare orizontală rapidă
-  this.hist.push({t:now,x:x,y:y});while(this.hist.length&&now-this.hist[0].t>CFG.SWIPE_MS)this.hist.shift();
-  var o=this.hist[0],dx=x-o.x,dy=y-o.y;
-  if(Math.abs(dx)>=Math.max(CFG.SWIPE_MIN,CFG.SWIPE_PALMS*palmImg)&&Math.abs(dy)<Math.abs(dx)*CFG.SWIPE_RATIO){
-    this.hist=[];this._holdReset();
-    this._cmd(dx<0?'swipeLeft':'swipeRight',null,now);return;
-  }
+  // cursor: vârful arătătorului; clic: ridici și mijlociul
+  if(pose==='point'||pose==='two'){this._cursor(lm[8],pose,now);this._holdReset();return}
+  if(this.curOn&&now-this.curT>CFG.CUR_HIDE_MS)this._curOff();
 
-  // gesturi ținute: palmă, pumn, 1–4 degete
+  // gesturi ținute: palmă, pumn
   var h=this.hold;
   if(pose===h.pose){h.miss=0;
     if(Math.hypot(x-h.x0,y-h.y0)>CFG.HOLD_MOVE*palmImg){h.t0=now;h.x0=x;h.y0=y}
@@ -172,15 +174,39 @@ P._frame=function(res,now){
     if(now-this.lastCmd<CFG.COOLDOWN){h.t0=now;pr=0}
     this._emit('progress',{pose:h.pose,p:pr});
     if(pr>=1){h.fired=true;this._emit('progress',null);var ev=HOLDABLE[h.pose];
-      if(typeof ev==='number')this._cmd('fingers',ev,now);else this._cmd(ev,null,now)}
+      this._cmd(ev,null,now)}
   }else this._emit('progress',null);
 };
+P._cursor=function(tip,pose,now){
+  var b=CFG.CUR_BOX,tx=CFG.MIRROR?1-tip.x:tip.x;
+  tx=Math.min(1,Math.max(0,(tx-b[0])/(b[2]-b[0])));var ty=Math.min(1,Math.max(0,(tip.y-b[1])/(b[3]-b[1])));
+  this.curT=now;
+  if(pose==='point'){
+    this.twoN=0;this.armed=true;
+    if(!this.cur)this.cur={x:tx,y:ty};
+    else{ // netezire adaptivă: tremurul mic e filtrat, mișcarea mare e urmată imediat
+      var sp=Math.hypot(tx-this.cur.x,ty-this.cur.y),k=CFG.CUR_SLOW+(CFG.CUR_FAST-CFG.CUR_SLOW)*Math.min(1,sp/CFG.CUR_SPEED);
+      this.cur.x+=(tx-this.cur.x)*k;this.cur.y+=(ty-this.cur.y)*k;
+    }
+    this.curHist.push({x:this.cur.x,y:this.cur.y});if(this.curHist.length>6)this.curHist.shift();
+  }else if(this.cur){ // „two”: cursorul stă pe loc cât ridici mijlociul
+    this.twoN++;
+    if(this.armed&&this.twoN>=CFG.CLICK_FRAMES&&now-this.lastClick>=CFG.CLICK_COOLDOWN){
+      // clic unde era punctul înainte să începi să ridici degetul (ridicarea mișcă puțin mâna)
+      var h=this.curHist,p=h[Math.max(0,h.length-1-CFG.CLICK_FRAMES)]||this.cur;
+      this.armed=false;this.lastClick=now;this.lastCmd=now;this.cur={x:p.x,y:p.y};
+      this._emit('click',{x:p.x,y:p.y});
+    }
+  }
+  if(!this.cur)return;
+  this.curOn=true;this._emit('cursor',{on:true,x:this.cur.x,y:this.cur.y,two:pose==='two'});
+};
+P._curOff=function(){if(this.curOn||this.cur){this.curOn=false;this.cur=null;this.curHist=[];this.twoN=0;this.armed=false;this._emit('cursor',{on:false})}};
 P._holdReset=function(){this.hold.pose='';this.hold.fired=false;this._emit('progress',null)};
 P._release=function(now){
   var p=this.pin;this.pinching=false;this.offN=0;this.pin=null;
   if(!p)return;
-  if(p.drag){this.lastCmd=now;this._emit('pinchEnd');return}
-  if(now-p.t<=CFG.TAP_MS)this._cmd('pinch',null,now);
+  if(p.drag){this.lastCmd=now;this._emit('pinchEnd')}
 };
 
 GestureController.CFG=CFG;

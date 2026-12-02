@@ -9,9 +9,29 @@ var A=window.APP,S=A.S,$=A.$;
 if(S.gest==null)S.gest=false;if(S.gPrev==null)S.gPrev=true;if(S.gSnd==null)S.gSnd=true;
 
 var GC=null,state='off',statusTxt='',handOn=false,lastGesture='',testView=null;
-// salt direct cu degete ținute 1 s
-var JUMP={1:'ceas',2:'sumar',3:'timer',4:'muzica'};
-var MNAME={ceas:'Ceas',sumar:'Sumar',timer:'Cronometru',muzica:'Muzică'};
+
+/* ---------- cursorul: punct roșu condus de arătător ---------- */
+var dot=document.createElement('div');dot.id='gcur';dot.hidden=true;document.body.appendChild(dot);
+function showCursor(c){
+  if(!c||!c.on){dot.hidden=true;return}
+  dot.hidden=false;dot.style.transform='translate('+(c.x*innerWidth).toFixed(1)+'px,'+(c.y*innerHeight).toFixed(1)+'px)';
+  dot.classList.toggle('two',!!c.two);
+}
+// clic adevărat acolo unde e punctul: aceleași evenimente ca o atingere cu degetul
+function clickAt(c){
+  var x=c.x*innerWidth,y=c.y*innerHeight,el=document.elementFromPoint(x,y);
+  var r=document.createElement('div');r.className='gcur-hit';r.style.left=x+'px';r.style.top=y+'px';document.body.appendChild(r);setTimeout(function(){r.remove()},450);
+  tick();
+  if(!el)return;
+  var o={bubbles:true,cancelable:true,composed:true,clientX:x,clientY:y,pointerId:77,pointerType:'touch',isPrimary:true,button:0};
+  var PE=window.PointerEvent||MouseEvent;
+  el.dispatchEvent(new PE('pointerdown',o));
+  if(el.matches&&el.matches('input,textarea,select'))try{el.focus()}catch(e){}
+  el.dispatchEvent(new PE('pointerup',o));
+  el.dispatchEvent(new MouseEvent('click',o));
+  var t=(el.closest&&el.closest('button,a,[data-w],.tg'))||el,lbl=(t.getAttribute&&(t.getAttribute('title')||t.getAttribute('aria-label')))||t.textContent||'';
+  lbl=lbl.replace(/\s+/g,' ').trim().slice(0,30);lastGesture='👆 Clic'+(lbl?' pe „'+lbl+'”':'');if(testView)testView();
+}
 
 /* ---------- indicatorul din colț: mână + cerc de progres + previzualizare ---------- */
 var box=document.createElement('div');box.id='gst';box.hidden=true;
@@ -58,26 +78,7 @@ function ringing(){return A.panelOpen()&&!!document.getElementById('rstop')}
 function breakOn(){var b=document.getElementById('brk');return b&&!b.hidden}
 function click(id){var b=document.getElementById(id);if(b&&!b.disabled){b.click();return b}return null}
 function media(){return A.music&&A.music.playing()?'music':A.radio&&A.radio.playing()?'radio':''}
-function cycle(dir){
-  var ids=A.modeIds().filter(function(x){return x!=='gesturi'}),i=ids.indexOf(S.mode);if(i<0)i=0;
-  var id=ids[(i+dir+ids.length)%ids.length];A.setMode(id);return id;
-}
-function modeName(id){return (A.modeInfo(id)||{}).name||id}
-
 var ACT={
-  swipeLeft:function(){if(ringing()||breakOn()||A.panelOpen())return;fb('👈 '+modeName(cycle(1)))},
-  swipeRight:function(){if(ringing()||breakOn()||A.panelOpen())return;fb('👉 '+modeName(cycle(-1)))},
-  pinch:function(){
-    if(ringing()){click('rstop');return fb('🔕 Alarmă oprită')}
-    if(breakOn()){var b=click('bkgo')||click('bkok');return b&&fb('🤏 '+b.textContent.trim())}
-    if(A.panelOpen())return;
-    var m=S.mode;
-    if(m==='timer'){var s=click('ss');return s&&fb('🤏 '+({Start:'▶ Pornit',Stop:'⏸ Oprit','Pauză':'⏸ Pauză'}[s.textContent]||s.textContent))}
-    if(m==='radio'&&A.radio){A.radio.toggle();return fb(A.radio.playing()?'📻 Pornit':'📻 Oprit')}
-    if(m==='muzica'&&A.music){A.music.toggle();return setTimeout(function(){fb(A.music.playing()?'▶ Muzică':'⏸ Pauză')},150)}
-    if(m==='ceas'||A.hasSwipe()){A.go(1);return fb(m==='ceas'?'🕰️ Alt ceas':'🤏 Altă variantă')}
-    fb('🤏 Aici nu e nimic de apăsat');
-  },
   pinchDrag:function(k){
     var m=media(),t;
     if(S.mode==='timer'&&A.timerAdj&&A.timerAdj(k*60000))t='⏱️ '+(k>0?'+':'−')+Math.abs(k)+' min';
@@ -101,17 +102,14 @@ var ACT={
     if(A.hasSide()){A.closeSide();return fb('✊ Înapoi la ceas')}
     if(S.mode!=='ceas'){A.setMode('ceas');return fb('✊ Înapoi la ceas')}
     fb('✊ Ești deja la ceas');
-  },
-  fingers:function(n){
-    if(ringing()||breakOn()||A.panelOpen())return;
-    var id=JUMP[n];if(!id)return;A.setMode(id);fb(['','☝️','✌️','🤟','🖖'][n]+' '+MNAME[id]);
   }
 };
-// pe ecranul de test „Gesturi” doar arătăm ce am recunoscut (pumnul te scoate de acolo)
-var TEST_NAME={swipeLeft:'👈 Swipe stânga',swipeRight:'👉 Swipe dreapta',pinch:'🤏 Ciupit (click)',openPalmHold:'✋ Palmă ținută',fistHold:'✊ Pumn ținut'};
+// pe ecranul de test „Gesturi” doar arătăm ce am recunoscut (pumnul te scoate de acolo; clicul merge normal)
+var TEST_NAME={openPalmHold:'✋ Palmă ținută',fistHold:'✊ Pumn ținut'};
 function handle(ev,a){
+  if(ev==='click')return clickAt(a);
   if(S.mode==='gesturi'&&ev!=='fistHold'){
-    var t=ev==='fingers'?a+' degete ținute':ev==='pinchDrag'?'🤏↕ Reglaj '+(a>0?'+':'')+a:TEST_NAME[ev]||ev;
+    var t=ev==='pinchDrag'?'🤏↕ Reglaj '+(a>0?'+':'')+a:TEST_NAME[ev]||ev;
     A.toast(t);if(ev!=='pinchDrag')tick();lastGesture=t;if(testView)testView();return;
   }
   ACT[ev](a);
@@ -131,9 +129,10 @@ function ensure(){
   if(GC)return GC;GC=new GestureController();
   GC.on('status',function(t){statusTxt=t;if(testView)testView()});
   GC.on('hand',function(v){handOn=v;paintBox()});
-  GC.on('progress',function(p){fg.style.strokeDashoffset=p?CIRC*(1-p.p):CIRC;icon.textContent=p?{palm:'✋',fist:'✊',f1:'☝️',f2:'✌️',f3:'🤟',f4:'🖖'}[p.pose]:'✋'});
+  GC.on('progress',function(p){fg.style.strokeDashoffset=p?CIRC*(1-p.p):CIRC;icon.textContent=p?{palm:'✋',fist:'✊'}[p.pose]:'✋'});
   GC.on('frame',function(f){if(S.gPrev&&!box.hidden)draw(cv,f);if(testView&&testView.frame)testView.frame(f)});
-  ['swipeLeft','swipeRight','pinch','pinchDrag','openPalmHold','fistHold','fingers'].forEach(function(ev){GC.on(ev,function(a){handle(ev,a)})});
+  GC.on('cursor',showCursor);
+  ['click','pinchDrag','openPalmHold','fistHold'].forEach(function(ev){GC.on(ev,function(a){handle(ev,a)})});
   return GC;
 }
 function start(){
@@ -145,7 +144,7 @@ function start(){
     setState('off','Oprit');A.sheet('✋ Control prin gesturi','<p style="line-height:1.5">'+MSG[c]+'</p>');
   });
 }
-function stop(){if(GC)GC.stop();handOn=false;setState('off','Oprit')}
+function stop(){if(GC)GC.stop();handOn=false;showCursor(null);setState('off','Oprit')}
 function set(on){S.gest=!!on;A.save();if(on)start();else stop()}
 
 // camera se oprește când aplicația trece în fundal / se stinge ecranul și repornește la revenire
@@ -159,12 +158,11 @@ window.GEST={set:set,start:start,stop:stop,state:function(){return state},ctl:fu
 
 /* ---------- ecranul „Gesturi”: pornire, test live, listă, confidențialitate ---------- */
 var LIST=[
-  ['👈👉','Swipe stânga / dreapta','treci mâna repede prin fața camerei: ecranul următor / anterior (Ceas → Sumar → Vreme → …)'],
-  ['🤏','Ciupit scurt („click”)','degetul mare atinge arătătorul: Cronometru → Start/Pauză · Radio → pornește/oprește · Muzică → play/pauză · Ceas → alt stil · Sumar → altă variantă · alarmă → oprește · pauză → Pornește/Am băut'],
+  ['☝️','Arătătorul întins','apare un punct roșu pe ecran care îți urmează degetul (celelalte degete strânse)'],
+  ['✌️','Ridici și mijlociul','clic acolo unde e punctul – ca o atingere cu degetul. Coboară mijlociul la loc ca să poți da alt clic'],
   ['🤏↕','Ciupit + sus / jos','ține ciupit și mută mâna: Temporizator → ±1 min · dacă merge muzica/radioul → volum · altfel → luminozitate'],
   ['✋','Palmă deschisă 1 s','oprește alarma · amână pauza 5 min · oprește muzica/radioul · altfel deschide meniul'],
-  ['✊','Pumn 1 s','înapoi: închide fereastra / ecranul împărțit, apoi revine la Ceas'],
-  ['☝️✌️🤟🖖','1–4 degete 1 s','salt direct: 1 Ceas · 2 Sumar · 3 Cronometru · 4 Muzică']
+  ['✊','Pumn 1 s','înapoi: închide fereastra / ecranul împărțit, apoi revine la Ceas']
 ];
 A.mode({id:'gesturi',name:'Gesturi',icon:'✋',desc:'comandă ceasul din aer, cu camera',init:function(root){
   root.innerHTML='<div class="mw g-mw"><div class="g-top"><div class="g-cam"><canvas width="320" height="240"></canvas><div class="g-st"></div></div>'+
@@ -173,7 +171,7 @@ A.mode({id:'gesturi',name:'Gesturi',icon:'✋',desc:'comandă ceasul din aer, cu
     '<div class="sr"><div>Sunet și vibrație la comandă</div><button class="tg" data-g="gSnd"></button></div>'+
     '<div class="g-last"></div><div class="g-dbg"></div></div></div>'+
     '<div class="g-list">'+LIST.map(function(g){return '<div><b>'+g[0]+'</b><span><i>'+g[1]+'</i><small>'+g[2]+'</small></span></div>'}).join('')+'</div>'+
-    '<p class="g-priv">🔒 Imaginile camerei nu se salvează și nu se trimit nicăieri: recunoașterea mâinii rulează doar pe telefon. Camera se oprește când ieși din aplicație sau se stinge ecranul. Funcționează de la ~0,5 până la ~2 m, cu lumină bună. Aici, pe ecranul de test, gesturile doar se afișează; ✊ pumnul te duce înapoi la ceas.</p></div>';
+    '<p class="g-priv">🔒 Imaginile camerei nu se salvează și nu se trimit nicăieri: recunoașterea mâinii rulează doar pe telefon. Camera se oprește când ieși din aplicație sau se stinge ecranul. Funcționează de la ~0,5 până la ~2 m, cu lumină bună. Aici, pe ecranul de test, palma și ciupitul doar se afișează, clicul merge normal; ✊ pumnul te duce înapoi la ceas.</p></div>';
   var big=root.querySelector('.g-cam canvas'),dbg=root.querySelector('.g-dbg');
   root.querySelectorAll('[data-g]').forEach(function(b){b.onclick=function(e){e.stopPropagation();var k=b.dataset.g;
     if(k==='gest')set(!S.gest);else{S[k]=!S[k];A.save();paintBox()}view()}});
