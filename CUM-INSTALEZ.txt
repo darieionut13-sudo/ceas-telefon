@@ -34,6 +34,12 @@ FOLOSIRE
 - Pauze sănătoase (☰ Moduri): în program (implicit L–V, 9–18) îți amintește să te miști (45 min),
   să bei apă (60 min) și să-ți odihnești ochii (20 min). Poți amâna 5 minute sau sări peste;
   nu întrerupe o sesiune Pomodoro. Intervalele și programul se schimbă din același ecran.
+- Control prin gesturi (Setări sau ☰ Moduri → Gesturi; oprit implicit): comanzi ceasul din aer, cu
+  camera frontală, de la ~0,5–2 m. Swipe stânga/dreapta = ecranul următor/anterior; ciupit scurt =
+  Start/Pauză, play/pauză, alt ceas; ciupit + sus/jos = minute la temporizator, volum sau luminozitate;
+  palmă 1 s = oprește alarma / amână pauza / oprește muzica; pumn 1 s = înapoi; 1–4 degete 1 s =
+  Ceas / Sumar / Cronometru / Muzică. Merge doar de pe linkul https. Imaginile nu se salvează și nu
+  se trimit nicăieri. Prima pornire descarcă ~10 MB (recunoașterea mâinii).
 - Atinge oricare informație din bara de jos a ceasului: ecranul se împarte 60/40 și vezi
   detalii (vreme pe ore și zile, evenimente, radio cu alegere de post și oprire, cronometru).
   ✕ te întoarce la ceasul pe tot ecranul.

@@ -701,6 +701,8 @@ function renderSettings(){
   h+=tg('wRadio','Radio','atinge-l ca să alegi sau să oprești postul');
   h+=tg('wMusic','Muzică','melodiile tale; apare și în Sumar');
   h+='<div class="sr"><div><small>Atinge oricare informație de jos ca să vezi detalii în dreapta ecranului; ✕ te întoarce la ceas.</small></div></div>';
+  h+='<div class="cat">Control din aer</div>';
+  h+=tg('gest','Control prin gesturi','cu camera frontală, de la 0,5–2 m · listă și test în ☰ Moduri → Gesturi · imaginile nu se salvează și nu se trimit nicăieri');
   h+='<div class="cat">Ecran</div>';
   h+=tg('wake','Ține ecranul aprins','<span id="wst">'+wakeStatus()+'</span>');
   h+=tg('autoFs','Ecran complet la prima atingere');
@@ -708,7 +710,7 @@ function renderSettings(){
   h+='<div class="sr"><div><small>Atinge ecranul pentru meniu · glisează stânga/dreapta pentru alt ceas · ☰ Moduri pentru vreme, radio, foto etc.</small></div></div>';
   $('#pb').innerHTML=h;
   $$('#pb .tg').forEach(function(b){b.onclick=function(){var k=b.getAttribute('data-k');S[k]=!S[k];b.classList.toggle('on',S[k]);save();
-    if(k==='wake'){if(S.wake)reqWake();else relWake()}else if(k==='night'||k==='autoNight')applyLight();else if(k==='shift')applyShift();else if(k==='autoFs');else if(k.charAt(0)==='w')updateWidgets();else render()}});
+    if(k==='gest'){if(window.GEST)GEST.set(S[k])}else if(k==='wake'){if(S.wake)reqWake();else relWake()}else if(k==='night'||k==='autoNight')applyLight();else if(k==='shift')applyShift();else if(k==='autoFs');else if(k.charAt(0)==='w')updateWidgets();else render()}});
   $$('#pb .sws button').forEach(function(b){b.onclick=function(){S.accent=b.getAttribute('data-c');save();render();renderSettings()}});
   $$('#pb .seg button').forEach(function(b){b.onclick=function(){S.cycle=+b.getAttribute('data-cy');lastSwitch=Date.now();save();renderSettings()}});
   $('#br').oninput=function(){S.bright=+this.value;$('#bv').textContent=S.bright+'%';applyLight();save()};
@@ -744,7 +746,8 @@ window.addEventListener('resize',function(){clearTimeout(rt);rt=setTimeout(funct
 
 window.APP={S:S,save:save,pad:pad,parts:parts,dLong:dLong,dNum:dNum,dShort:dShort,ZILE:ZILE,LUNI:LUNI,LS:LS,ZS:ZS,hexA:hexA,
   toast:toast,sheet:sheet,closePanel:closePanel,showUI:showUI,hideUI:hideUI,stage:stage,mkCanvas:mkCanvas,
-  mode:function(m){if(m.first)MODES.splice(1,0,m);else MODES.push(m)},widget:function(f,p){WIDGETS.push({f:f,p:p})},closeSide:closeSide,updateWidgets:updateWidgets,setMode:setMode,render:render,
+  mode:function(m){if(m.first)MODES.splice(1,0,m);else MODES.push(m)},widget:function(f,p){WIDGETS.push({f:f,p:p})},closeSide:closeSide,updateWidgets:updateWidgets,setMode:setMode,render:render,go:go,hasSwipe:function(){return !!(cur&&cur.swipe)},modeIds:function(){return MODES.map(function(m){return m.id})},modeInfo:function(id){return MODES.filter(function(m){return m.id===id})[0]},hasSide:function(){return !!side},panelOpen:function(){return !$('#pn').classList.contains('hide')},
+  setBright:function(v){S.bright=Math.max(10,Math.min(100,v));applyLight();save();return S.bright},
   $:$,$$:$$,F:F};
 document.addEventListener('DOMContentLoaded',function(){
   setU();render();applyLight();requestAnimationFrame(loop);
@@ -758,6 +761,8 @@ document.addEventListener('DOMContentLoaded',function(){
 <script src="themes.js"></script>
 <script src="pauze.js"></script>
 <script src="muzica.js"></script>
+<script src="gesturi.js"></script>
+<script src="gesturi-app.js"></script>
 <script src="craciun.js"></script>
 </body>
 </html>

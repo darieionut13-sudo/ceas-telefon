@@ -69,6 +69,10 @@ ma.addEventListener('ended',function(){
 });
 var lastT=0;ma.addEventListener('timeupdate',function(){var n=Date.now();if(n-lastT>500){lastT=n;hooks.forEach(function(f){try{f(true)}catch(e){}})}});
 A.musicPause=function(){if(!ma.paused)ma.pause()};
+// pentru controlul prin gesturi
+A.music={toggle:toggle,playing:function(){return !ma.paused&&!!ma.src},has:function(){return tracks.length>0},
+  vol:function(d){S.mu.vol=Math.max(0,Math.min(1,Math.round((S.mu.vol+d)*20)/20));ma.volume=S.mu.vol;A.save();
+    var v=document.querySelectorAll('.mu-v');for(var i=0;i<v.length;i++)v[i].value=Math.round(S.mu.vol*100);return S.mu.vol}};
 A.musicAdd=addFiles; // folosit și la verificare
 
 /* butoanele de pe ecranul blocat / căști */

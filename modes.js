@@ -266,7 +266,8 @@ A.mode({id:'timer',name:'Cronometru',icon:'⏱️',desc:'temporizator și Pomodo
     else if(T.tab==='tm'){disp.innerHTML=fmt(tmRem());disp.classList.toggle('low',T.tm.run&&tmRem()<10000)}
     else disp.innerHTML=fmt(poRem())}
   tmView=draw;draw();
-  return {tick:upd,destroy(){tmView=null}};
+  A.timerAdj=ms=>{if(T.tab!=='tm')return false;if(T.tm.run){T.tm.end=Math.max(Date.now(),T.tm.end+ms)}else{T.tm.rem=Math.max(0,T.tm.rem+ms);T.tm.dur=T.tm.rem}upd();return true};
+  return {tick:upd,destroy(){tmView=null;A.timerAdj=null}};
 }});
 
 /* =========================================================
@@ -289,6 +290,10 @@ function rPlay(st){
 }
 function rStop(){au.pause();au.removeAttribute('src');au.load();rState='stop';rUpd()}
 A.radioStop=()=>{if(rState!=='stop')rStop()};
+// pentru controlul prin gesturi
+A.radio={playing:()=>rState==='play'||rState==='load',
+  toggle:()=>{if(rState!=='stop')rStop();else if(S.radio.last)rPlay(S.radio.last);else A.toast('Alege întâi un post în modul Radio')},
+  vol:d=>{S.radio.vol=Math.max(0,Math.min(1,Math.round((S.radio.vol+d)*20)/20));au.volume=S.radio.vol;A.save();document.querySelectorAll('#rv,#pv').forEach(i=>i.value=Math.round(S.radio.vol*100));return S.radio.vol}};
 au.addEventListener('playing',()=>{rState='play';rUpd()});
 au.addEventListener('waiting',()=>{if(rState==='play'){rState='load';rUpd()}});
 au.addEventListener('error',()=>{if(rState!=='stop'){rState='err';rUpd()}});
